@@ -1,4 +1,4 @@
-# Fruit Drop AR: gameplay plan (V0.4 → V1.0)
+# Fruit Drop AR: gameplay plan (V0.4 → V2.0)
 
 This file is the single source of truth for the gameplay phase. Any session that picks the work up reads it first, does the **Next step**, ticks it here with the measured values, and commits.
 
@@ -6,14 +6,18 @@ This file is the single source of truth for the gameplay phase. Any session that
 
 - **Frozen version:** v0.3.1 on `main` (V0.3 game plus the iOS build settings). Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
 - **Work branch:** `gameplay`.
-- **Next step:** none. Fruit Drop AR 1.0 is released (`v1.0`, full GitHub release) and `main` holds it. Anything further is a new version (v1.0.1 for fixes).
-- **Goal of this run** (the user, 2026-11-22): polish the game until it is finished and test it in XR Simulation only; the phone test is no longer a condition. Then the final `v1.0` release and the merge into `main`. The report and deck stay out of this run.
-- **Goal of the current run** (agreed with the user): finish V0.6, V0.7 and V0.8 in XR Simulation, then build a v1.0 release candidate (`v1.0-rc1`: APK and iOS export). The full v1.0 release and the merge into `main` wait for the user's phone test. The user allowed GitHub pre-releases to be published from an interactive session. The report and deck are not part of this run.
+- **Next step:** V2.0 step 1 (see "V2.0 Finished Endless game").
+- **Goal of the current run** (agreed with the user, 2026-12-03): turn 1.0 from a prototype into a finished Endless game: satisfying pacing and catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only. It ends in the full `v2.0` release and the merge into `main`, as the user chose; the release notes must say it was not tested on a phone.
+- **Not in this run:** levels (the user wants them once the gameplay is satisfying), missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
+- **Released before:** Fruit Drop AR 1.0 (`v1.0`) is on `main`.
 - **Waiting on user:**
   - Phone test of release candidate 2 (`Builds/V1.0-rc2.apk`, also on the v1.0-rc2 GitHub pre-release; it replaces rc1) on the Realme 7, with the 11-point checklist in its release notes. It is the "Fruit Drop AR" app (new app ID since V0.8). Nothing since V0.3 has been tested on a phone, so it covers the V0.5 points (Start button, score bar, hearts, countdown, Game Over panel), the V0.6 points (telling the fruits apart, rings, difficulty, doubles), the V0.7 ones, and V0.8's: the resume countdown, any pauses that come by themselves, and a 15-minute session with profiling.
   - V0.7 points that only a person can judge: how the five sounds sound (also as WAVs in `Assets/Audio/`), whether the 40 ms vibration is felt, whether the sparkles and splash are large enough, and the shadow on a real floor.
   - A playtest with 3–5 players.
-- **Sim workflow:** Unity_RunCommand refuses code that enters Play mode or builds. Run a scenario with Unity_ManageMenuItem on `Fruit Drop/Sim/<scenario>` (or `Fruit Drop/Sim/All` for the whole regression), then wait for a line "All done" in `Temp/SimTest.log`. A menu item that is new needs one `AssetDatabase.Refresh()` through Unity_RunCommand first. For builds, see V0.5 step 5.
+- **Sim workflow:** write commands to `Temp/Command.txt`, one per line (`Assets/Editor/CommandFile.cs`); it works while Unity is in the background and does not need Unity MCP.
+  - `sim floor-edge,score-round` compiles what changed and runs those scenarios; wait for a line "All done" in `Temp/SimTest.log`. `Sim/All` runs the whole regression.
+  - `refresh` compiles; errors go to `Temp/Compile.log`. `Run Tests`, `Generate Sounds` and the other **Fruit Drop** menu items run by name.
+  - `apk Builds/V2.0.apk` sets where `Build Android APK` writes; `xcode Builds/iOS-v2.0` does the same for the Xcode export.
 
 ## Working rules
 
@@ -448,17 +452,51 @@ The user waived the phone test on 2026-11-22: polish the game, verify it in XR S
   - **Builds:** version 1.0.0, Android version code 12, iOS build number 12. `Builds/V1.0.apk`, 35.2 MB, 0 errors, 5.5 min; `aapt`: `com.kiriseka.fruitdropar` 1.0.0 (12), "Fruit Drop AR", CAMERA / INTERNET / VIBRATE. Xcode project `Builds/iOS-v1.0`, 0 errors, 2.2 min, zipped as `Builds/FruitDropAR-iOS-Xcode-v1.0.zip` (313 MB); not built in Xcode.
   - **Release:** tagged `v1.0`, published as the full (Latest) GitHub release with both files and `Builds/V1.0-release-notes.md` (not in git), which say it was not tested on a phone. `main` fast-forwarded to `gameplay` and pushed.
 
+## V2.0 Finished Endless game
+
+Agreed with the user on 2026-12-03. One commit per step, "V2.0 step n: ...".
+
+Existing scripted rounds keep their hand-worked totals (205 and 90): the sim driver switches power-ups, Fruit Rush and the perfect-catch bonus off for them, and new scenarios cover those. Scene object names the driver uses stay.
+
+- [x] 0. **Setup:** this section, and `Assets/Editor/CommandFile.cs`, so that sim runs, tests and builds can be started from a file.
+  - **Done.** Baseline before any change: `floor-edge` floor y 0.004, plane after 0.5 s; `score-round` 205 as worked by hand.
+- [ ] 1. **Visual foundation:** Fredoka font (SIL OFL, licence beside it), generated rounded sprites and icons, a `UiTheme` asset read by `UiBuilder`, a press animation for buttons and a pop-in for panels.
+- [ ] 2. **Fair, satisfying pacing:**
+  - doubles from 45 s, rising 10 % → 25 %; the spread widens over 90 s
+  - reachability rule: each landing spot within a comfortable turn (about 90°/s) of the previous landing
+  - edge arrow to the next good fruit that is off-screen
+  - Fruit Rush: about every 45 s, 6 s of fast good fruit in which misses cost no life, then a short breather
+  - target: the modelled player's median round goes from 56 s to 75–120 s (`human-round`); record each try
+- [ ] 3. **Catch feel:**
+  - caught fruit drops into the basket and shrinks away; the score still counts at the rim
+  - "Perfect!" within 5 cm of the centre: +5 points before the multiplier, brighter burst
+  - catch pop rises in pitch with the streak
+  - splat for a miss; red screen edge on a lost life, soft pulse on the last one
+  - rotten rings get a cross as well as red, for colour-blind players
+- [ ] 4. **Power-ups** (`FruitType` gains a power-up field; new `PowerUpManager`):
+  - Magnet 6 s: fruit landing within 0.45 m of the basket curves into it, rotten fruit does not
+  - Slow time 6 s: fruit and pace at half speed, never through `Time.timeScale`
+  - Double points 8 s, on top of the combo
+  - Shield: blocks the next lost life and keeps the streak, held until used
+  - Extra heart: +1 life up to 3, only dropped when one is missing
+  - glass bubbles with an icon and a cyan ring; missing one costs nothing; the first at about 20 s, then one every 18–28 s; timers stop in pauses
+- [ ] 5. **Round HUD:** rounded score and hearts pills, combo bar, power-up chips with a draining ring, hints only as a toast when the player must act, "New best!" mid-round.
+- [ ] 6. **Screens and flow:** home screen with a scanning guide, four-page How to play that can be reopened, Settings with credits, Home and confirmations in the pause menu, animated Game Over with the fruit caught per type, problem screens (camera refused, AR not supported, ARCore missing).
+- [ ] 7. **Sound:** generated music loop with its own switch; button, countdown, combo, perfect, power-up and Rush sounds.
+- [ ] 8. **Leftovers and full check:** corner inset in `ClampToFloor`; layouts at 1080×2400, 1080×1920 and 1600×2560; full regression and tests.
+- [ ] 9. **Release 2.0:** version 2.0.0 (code 13), APK, Xcode export, notes with a phone checklist, tag `v2.0`, full release, fast-forward `main`.
+
 ## Resume prompt (for scheduled tasks)
 
 > Continue the Fruit Drop AR gameplay work in the Unity project `C:\Users\Pongo\My project (1)` on git branch `gameplay`.
 > 1. Read `Docs/GAMEPLAY_PLAN.md`. It holds the rules, the steps, Status and Next step. Read the memory index too.
-> 2. Make sure Unity is open with Unity MCP reachable (try `Unity_GetConsoleLogs`). If it isn't, start `C:\Program Files\Unity\Hub\Editor\6000.6.0f1\Editor\Unity.exe -projectPath "C:\Users\Pongo\My project (1)"` and wait for it.
+> 2. Make sure Unity is open with Unity MCP reachable (try `Unity_GetConsoleLogs`) or that `Temp/Command.txt` is picked up. If it isn't, start `C:\Program Files\Unity\Hub\Editor\6000.6.0f1\Editor\Unity.exe -projectPath "C:\Users\Pongo\My project (1)"` and wait for it.
 > 3. Run `git status`. If there are uncommitted changes from an unfinished step, review them, then finish or revert that step.
 > 4. Do the Next step, then the following ones, one step at a time, following the working rules in that file:
 >    - verify in XR Simulation, commit per step, tick the plan
 >    - check usage before each step; at 80 % or more, schedule the next resume task the same way and stop
 >    - at each version end, build the APK, send it to the user, tag it and publish a pre-release, then continue
->    - never merge to `main`, delete tags, or claim phone results without the user
+>    - never delete tags or claim phone results; merge to `main` only as step 9 of V2.0 says
 >    - no "built in one day" wording
 >    - if `gh release create` is refused, leave the notes in `Builds/` and list the release under "Waiting on user"
-> 5. Stop after the v1.0 release candidate, or at anything that needs the user, and say what is needed. Never tag `v1.0`.
+> 5. Stop after the V2.0 release, or at anything that needs the user, and say what is needed.
