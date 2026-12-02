@@ -18,8 +18,8 @@ MonoBehaviour:
   m_SpeedGainPerSecond: 0.008
   m_MaxSpeedFactor: 1.45
   m_StartHalfAngle: 20
-  m_HalfAngleRampSeconds: 60
-  m_DoubleDropStartSeconds: 30
+  m_HalfAngleRampSeconds: 90
+  m_DoubleDropStartSeconds: 45
   m_DoubleDropChance: 0.25
   m_DoubleDropMinSeparation: 0.5
   m_DoubleDropLandingGap: 0.7

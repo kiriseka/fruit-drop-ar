@@ -91,6 +91,17 @@ public class ScoreManagerTests
     }
 
     [Test]
+    public void AMissInAFruitRush_CostsNothing()
+    {
+        Catch(m_Red, 6);
+        m_Score.Apply(m_Red, false, isBonus: true);
+        Assert.AreEqual(6, m_Score.streak);
+        Assert.AreEqual(3, m_Score.lives);
+        m_Score.Apply(m_Red, true, isBonus: true);
+        Assert.AreEqual(50 + 2 * 20, m_Score.score, "a catch counts as always");
+    }
+
+    [Test]
     public void AMiss_EndsTheStreakAndCostsALife()
     {
         Catch(m_Red, 6);

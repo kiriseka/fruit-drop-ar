@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>
 /// Short texts that show what a catch was worth: "+20" rising from the basket and fading, red for fruit to
-/// avoid, and a "Combo ×N" call-out under the score bar when the multiplier goes up.
+/// avoid, and a call-out under the score bar when the multiplier goes up or a Fruit Rush starts.
 /// The texts are reused rather than created for every catch. Put this on the object that holds the rest of
 /// the HUD; it builds its texts there.
 /// </summary>
@@ -28,6 +28,10 @@ public class ScorePopups : MonoBehaviour
     [SerializeField]
     [Tooltip("Gives the basket, which the points rise from.")]
     FloorBasketFollower m_Floor;
+
+    [SerializeField]
+    [Tooltip("Reports a Fruit Rush. Found in the scene when left empty.")]
+    FruitSpawner m_Spawner;
 
     [SerializeField]
     [Tooltip("Colour of the points that fruit to avoid takes away.")]
@@ -61,6 +65,9 @@ public class ScorePopups : MonoBehaviour
         if (m_Floor == null)
             m_Floor = FindAnyObjectByType<FloorBasketFollower>();
 
+        if (m_Spawner == null)
+            m_Spawner = FindAnyObjectByType<FruitSpawner>();
+
         // Under the score bar, which ends 370 units below the top of the safe area.
         var callout = UiBuilder.NewText("Combo Callout", transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), "", 96f, UiBuilder.lemon, TextAlignmentOptions.Center);
         callout.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -73,6 +80,9 @@ public class ScorePopups : MonoBehaviour
 
     void OnEnable()
     {
+        if (m_Spawner != null)
+            m_Spawner.rushChanged += OnRushChanged;
+
         if (m_Score == null)
             return;
 
@@ -82,6 +92,9 @@ public class ScorePopups : MonoBehaviour
 
     void OnDisable()
     {
+        if (m_Spawner != null)
+            m_Spawner.rushChanged -= OnRushChanged;
+
         if (m_Score == null)
             return;
 
@@ -111,12 +124,24 @@ public class ScorePopups : MonoBehaviour
     {
         int multiplier = m_Score.multiplier;
         if (multiplier > m_LastMultiplier && multiplier > 1)
-        {
-            m_Callout.text.text = $"Combo ×{multiplier}";
-            Show(m_Callout);
-        }
+            CallOut($"Combo ×{multiplier}");
 
         m_LastMultiplier = multiplier;
+    }
+
+    void OnRushChanged(bool on)
+    {
+        if (on)
+            CallOut("Fruit Rush!");
+    }
+
+    /// <summary>
+    /// Shows a large line under the score bar for a moment. It replaces one that is still showing.
+    /// </summary>
+    public void CallOut(string text)
+    {
+        m_Callout.text.text = text;
+        Show(m_Callout);
     }
 
     void Show(Popup popup)

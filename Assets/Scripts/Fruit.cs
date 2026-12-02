@@ -17,6 +17,7 @@ public class Fruit : MonoBehaviour
     CatchDetector m_Catcher;
     float m_SpeedFactor;
     float m_StartHeight;
+    bool m_IsBonus;
     Action<Fruit, bool> m_Landed;
 
     /// <summary>
@@ -33,6 +34,32 @@ public class Fruit : MonoBehaviour
     /// How fast the fruit is falling, in meters per second: its type's speed times the round's speed factor.
     /// </summary>
     public float speed => m_Type != null ? m_Type.fallSpeed * m_SpeedFactor : 0f;
+
+    /// <summary>
+    /// Fruit of a Fruit Rush: a miss costs nothing. Set at launch.
+    /// </summary>
+    public bool isBonus => m_IsBonus;
+
+    /// <summary>
+    /// Seconds until the fruit touches the floor at its present speed.
+    /// </summary>
+    public float secondsToLand => m_Type == null || m_Floor == null ? 0f
+        : Mathf.Max(0f, transform.position.y - m_Type.radius - m_Floor.floorHeight) / Mathf.Max(0.01f, speed);
+
+    /// <summary>
+    /// The point on the floor right under the fruit.
+    /// </summary>
+    public Vector3 landingSpot
+    {
+        get
+        {
+            var spot = transform.position;
+            if (m_Floor != null)
+                spot.y = m_Floor.floorHeight;
+
+            return spot;
+        }
+    }
 
     /// <summary>
     /// How far down the fruit is: 0 where it started on the rooftop, 1 when it touches the floor.
@@ -58,12 +85,13 @@ public class Fruit : MonoBehaviour
     /// Starts a fall from <paramref name="position"/>. <paramref name="landed"/> is called once, with true for a catch
     /// and false for a miss.
     /// </summary>
-    public void Launch(FruitType fruitType, Vector3 position, float speedFactor, FloorBasketFollower floor, Action<Fruit, bool> landed)
+    public void Launch(FruitType fruitType, Vector3 position, float speedFactor, FloorBasketFollower floor, Action<Fruit, bool> landed, bool isBonus = false)
     {
         m_Type = fruitType;
         m_SpeedFactor = speedFactor;
         m_Floor = floor;
         m_Landed = landed;
+        m_IsBonus = isBonus;
         m_StartHeight = floor != null ? position.y - floor.floorHeight : 0f;
         isPaused = false;
         transform.SetPositionAndRotation(position, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));

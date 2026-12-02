@@ -6,7 +6,9 @@ using UnityEngine;
 /// <summary>
 /// Drops fruit from a virtual rooftop above the detected floor while a round is running.
 /// Every fruit gets a landing spot the player can reach: on the detected floor, ahead of the phone and inside
-/// the band the basket covers. Fruit is reused from a pool instead of being created for every drop.
+/// the band the basket covers, and within a comfortable turn of the fruit that lands just before and after it.
+/// Every so often a Fruit Rush pours down good fruit only. Fruit is reused from a pool instead of being created
+/// for every drop.
 /// </summary>
 public class FruitSpawner : MonoBehaviour
 {
@@ -52,12 +54,35 @@ public class FruitSpawner : MonoBehaviour
     [Tooltip("Random spots tried for each drop before skipping it, for when little floor has been detected.")]
     int m_LandingAttempts = 10;
 
+    [SerializeField]
+    [Tooltip("Seconds until a drop skipped for lack of floor is tried again.")]
+    float m_SkippedRetrySeconds = 0.3f;
+
+    [SerializeField]
+    [Tooltip("Longest a fruit's landing is put off, in seconds, to give the player time to get there.")]
+    float m_MaxDelaySeconds = 0.8f;
+
+    [SerializeField]
+    [Tooltip("The second fruit of a double drop is left out if it would take a turn this many degrees past a comfortable one.")]
+    float m_MaxDoubleExcessTurn = 8f;
+
+    [SerializeField]
+    [Tooltip("Fruit to avoid keeps at least this far, in meters, from fruit to catch that lands at about the same time.")]
+    float m_HazardClearDistance = 0.45f;
+
+    [SerializeField]
+    [Tooltip("How close in time, in seconds, two landings have to be for that distance to matter.")]
+    float m_HazardClearSeconds = 0.6f;
+
     readonly List<Fruit> m_ActiveFruit = new List<Fruit>();
     readonly Dictionary<FruitType, Stack<Fruit>> m_Pools = new Dictionary<FruitType, Stack<Fruit>>();
     readonly Queue<FruitType> m_ScriptedTypes = new Queue<FruitType>();
     Camera m_Camera;
     bool m_IsSpawning;
     bool m_IsPaused;
+    bool m_IsRush;
+    Vector3 m_LastLandingSpot;
+    float m_LastLandingTime = float.NegativeInfinity;
     float m_RoundTime;
     float m_TimeUntilSpawn;
     int m_CaughtCount;
@@ -72,6 +97,26 @@ public class FruitSpawner : MonoBehaviour
     /// Called when a fruit appears on the rooftop and starts to fall.
     /// </summary>
     public event Action<Fruit> fruitSpawned;
+
+    /// <summary>
+    /// Called with true when a Fruit Rush starts and false when it ends.
+    /// </summary>
+    public event Action<bool> rushChanged;
+
+    /// <summary>
+    /// True during a Fruit Rush.
+    /// </summary>
+    public bool isRush => m_IsRush;
+
+    /// <summary>
+    /// Development switch: false leaves out the Fruit Rush, for scripted rounds whose score has to be known beforehand.
+    /// </summary>
+    public bool rushEnabled { get; set; } = true;
+
+    /// <summary>
+    /// The fruit in the air at the moment.
+    /// </summary>
+    public IReadOnlyList<Fruit> activeFruit => m_ActiveFruit;
 
     /// <summary>
     /// True between <see cref="StartSpawning"/> and <see cref="StopSpawning"/>.
@@ -124,6 +169,7 @@ public class FruitSpawner : MonoBehaviour
         m_MissedCount = 0;
         m_RoundTime = 0f;
         m_TimeUntilSpawn = m_FirstSpawnDelay;
+        m_LastLandingTime = float.NegativeInfinity;
         isPaused = false;
     }
 
@@ -143,6 +189,7 @@ public class FruitSpawner : MonoBehaviour
     public void StopSpawning()
     {
         m_IsSpawning = false;
+        SetRush(false);
         m_ScriptedTypes.Clear();
         foreach (var fruit in m_ActiveFruit)
         {
@@ -161,26 +208,108 @@ public class FruitSpawner : MonoBehaviour
         // Counting with deltaTime rather than comparing against Time.time means a pause also stops both clocks.
         m_RoundTime += Time.deltaTime;
         m_TimeUntilSpawn -= Time.deltaTime;
+        bool hasCurve = m_Difficulty != null;
+        bool rush = hasCurve && rushEnabled && m_Difficulty.IsRush(m_RoundTime);
+        if (rush != m_IsRush)
+        {
+            // A rush starts at once, and is followed by a moment to catch one's breath.
+            m_TimeUntilSpawn = rush ? 0f : m_Difficulty.breatherSeconds;
+            SetRush(rush);
+        }
+
         if (m_TimeUntilSpawn > 0f)
             return;
 
-        bool hasCurve = m_Difficulty != null;
-        m_TimeUntilSpawn += hasCurve ? m_Difficulty.SpawnInterval(m_RoundTime) : m_SpawnInterval;
-        float halfAngle = hasCurve ? m_Difficulty.LandingHalfAngle(m_RoundTime, HalfHorizontalFieldOfView()) : m_LandingHalfAngle;
+        float halfAngle = !hasCurve ? m_LandingHalfAngle
+            : rush ? StartHalfAngle() : m_Difficulty.LandingHalfAngle(m_RoundTime, HalfHorizontalFieldOfView());
+        float interval = !hasCurve ? m_SpawnInterval : rush ? m_Difficulty.rushInterval : m_Difficulty.SpawnInterval(m_RoundTime);
         if (!TryPickLandingSpot(halfAngle, out var spot))
         {
+            // The player may be looking away from the floor for a moment only, so this is tried again soon
+            // rather than leaving a hole of a whole interval.
+            m_TimeUntilSpawn = Mathf.Min(m_SkippedRetrySeconds, interval);
             Debug.Log("[FruitSpawner] No reachable spot on the detected floor, skipping this drop");
             return;
         }
 
-        var fruitType = NextType();
+        m_TimeUntilSpawn += interval;
+        var fruitType = NextType(rush);
         if (fruitType == null)
             return;
 
         float speedFactor = hasCurve ? m_Difficulty.SpeedFactor(m_RoundTime) : 1f;
-        Spawn(fruitType, spot, m_RooftopHeight, speedFactor);
-        if (hasCurve && UnityEngine.Random.value < m_Difficulty.DoubleDropChance(m_RoundTime))
-            SpawnSecond(fruitType, spot, halfAngle, speedFactor);
+        float height = m_RooftopHeight;
+        if (hasCurve)
+            spot = MakeReachable(fruitType, spot, halfAngle, speedFactor, ref height);
+
+        var first = Spawn(fruitType, spot, height, speedFactor, rush);
+        if (hasCurve && !rush && m_ScriptedTypes.Count == 0 && UnityEngine.Random.value < m_Difficulty.DoubleDropChance(m_RoundTime))
+            SpawnSecond(first, halfAngle, speedFactor);
+    }
+
+    void SetRush(bool rush)
+    {
+        if (rush == m_IsRush)
+            return;
+
+        m_IsRush = rush;
+        Debug.Log($"[FruitSpawner] Fruit Rush {(rush ? "starts" : "over")} at {m_RoundTime:F1} s");
+        rushChanged?.Invoke(rush);
+    }
+
+    // Looks for a spot the player can be at in time, given the fruit landing around the same moment. If chance
+    // offers none, the best one found is used and the fruit starts a little higher, so that it lands later.
+    Vector3 MakeReachable(FruitType fruitType, Vector3 spot, float halfAngle, float speedFactor, ref float height)
+    {
+        float seconds = (height - fruitType.radius) / (fruitType.fallSpeed * speedFactor);
+        var best = spot;
+        float bestExcess = ExcessTurn(fruitType, spot, seconds);
+        for (int i = 0; i < m_LandingAttempts && bestExcess > 0f; i++)
+        {
+            if (!TryPickLandingSpot(halfAngle, out var candidate))
+                break;
+
+            float excess = ExcessTurn(fruitType, candidate, seconds);
+            if (excess < bestExcess)
+            {
+                best = candidate;
+                bestExcess = excess;
+            }
+        }
+
+        if (bestExcess > 0f)
+            height += Mathf.Min(m_MaxDelaySeconds, m_Difficulty.SecondsToTurn(bestExcess)) * fruitType.fallSpeed * speedFactor;
+
+        return best;
+    }
+
+    // The hardest turn this landing would ask for, in degrees past a comfortable one: from the last fruit that
+    // landed and to or from every fruit still in the air. Fruit to avoid needs no turn; it only must not land on
+    // the same spot at the same moment as fruit to catch.
+    float ExcessTurn(FruitType fruitType, Vector3 spot, float secondsToLand)
+    {
+        var eye = m_Camera.transform.position;
+        float worst = 0f;
+        if (!fruitType.isHazard && !float.IsNegativeInfinity(m_LastLandingTime))
+            worst = m_Difficulty.ExcessTurn(eye, m_LastLandingSpot, spot, m_RoundTime + secondsToLand - m_LastLandingTime);
+
+        foreach (var other in m_ActiveFruit)
+        {
+            float gap = secondsToLand - other.secondsToLand;
+            if (other.type.isHazard == fruitType.isHazard)
+            {
+                if (!fruitType.isHazard)
+                    worst = Mathf.Max(worst, m_Difficulty.ExcessTurn(eye, other.landingSpot, spot, gap));
+            }
+            else if (Mathf.Abs(gap) < m_HazardClearSeconds)
+            {
+                float distance = Vector3.Distance(other.landingSpot, spot);
+                if (distance < m_HazardClearDistance)
+                    worst = Mathf.Max(worst, 45f * (1f - distance / m_HazardClearDistance));
+            }
+        }
+
+        return worst;
     }
 
     // Half the angle the phone sees from side to side, in degrees. Read from the projection matrix, because
@@ -192,35 +321,53 @@ public class FruitSpawner : MonoBehaviour
 
     // The second fruit of a double drop: on its own spot, well away from the first, and from high enough
     // that it reaches the floor a moment after the first, so the basket has time to get from one to the other.
-    void SpawnSecond(FruitType firstType, Vector3 firstSpot, float halfAngle, float speedFactor)
+    void SpawnSecond(Fruit first, float halfAngle, float speedFactor)
     {
-        for (int i = 0; i < m_LandingAttempts; i++)
+        var fruitType = NextType(false);
+        if (fruitType == null)
+            return;
+
+        float speed = fruitType.fallSpeed * speedFactor;
+        float seconds = first.secondsToLand + m_Difficulty.doubleDropLandingGap;
+        float minSeparation = m_Difficulty.doubleDropMinSeparation;
+        bool found = false;
+        var best = Vector3.zero;
+        float bestExcess = float.MaxValue;
+        for (int i = 0; i < m_LandingAttempts && bestExcess > 0f; i++)
         {
             if (!TryPickLandingSpot(halfAngle, out var spot))
                 return;
 
-            if ((spot - firstSpot).sqrMagnitude < m_Difficulty.doubleDropMinSeparation * m_Difficulty.doubleDropMinSeparation)
+            if ((spot - first.landingSpot).sqrMagnitude < minSeparation * minSeparation)
                 continue;
 
-            var fruitType = NextType();
-            if (fruitType == null)
-                return;
-
-            float firstFallSeconds = m_RooftopHeight / (firstType.fallSpeed * speedFactor);
-            float height = fruitType.fallSpeed * speedFactor * (firstFallSeconds + m_Difficulty.doubleDropLandingGap);
-
-            // A slower second fruit keeps the gap from the rooftop itself; no fruit starts below the rooftop.
-            Spawn(fruitType, spot, Mathf.Max(m_RooftopHeight, height), speedFactor);
-            return;
+            float excess = ExcessTurn(fruitType, spot, seconds);
+            if (excess < bestExcess)
+            {
+                found = true;
+                best = spot;
+                bestExcess = excess;
+            }
         }
+
+        // A double that would take a rushed turn is left out: the single drop is there already.
+        if (!found || bestExcess > m_MaxDoubleExcessTurn)
+            return;
+
+        // A slower second fruit keeps the gap from the rooftop itself; no fruit starts below the rooftop.
+        Spawn(fruitType, best, Mathf.Max(m_RooftopHeight, fruitType.radius + speed * seconds), speedFactor, false);
     }
 
     // A scripted type if any are lined up, otherwise a random pick with the share of fruit to avoid
     // that the difficulty curve gives for this moment of the round.
-    FruitType NextType()
+    FruitType NextType(bool rush)
     {
         if (m_ScriptedTypes.Count > 0)
             return m_ScriptedTypes.Dequeue();
+
+        // Nothing to look out for in a rush.
+        if (rush)
+            return PickType(m_FruitTypes, 0f, UnityEngine.Random.value);
 
         float hazardShare = m_Difficulty != null ? m_Difficulty.HazardShare(m_RoundTime) : -1f;
         return PickType(m_FruitTypes, hazardShare, UnityEngine.Random.value);
@@ -315,18 +462,25 @@ public class FruitSpawner : MonoBehaviour
         return false;
     }
 
-    void Spawn(FruitType fruitType, Vector3 spot, float height, float speedFactor)
+    Fruit Spawn(FruitType fruitType, Vector3 spot, float height, float speedFactor, bool isBonus)
     {
         var pool = GetPool(fruitType);
         var fruit = pool.Count > 0 ? pool.Pop() : Instantiate(fruitType.prefab, transform).GetComponent<Fruit>();
         m_ActiveFruit.Add(fruit);
-        fruit.Launch(fruitType, spot + Vector3.up * height, speedFactor, m_Floor, OnFruitLanded);
+        fruit.Launch(fruitType, spot + Vector3.up * height, speedFactor, m_Floor, OnFruitLanded, isBonus);
         fruitSpawned?.Invoke(fruit);
+        return fruit;
     }
 
     void OnFruitLanded(Fruit fruit, bool caught)
     {
         m_ActiveFruit.Remove(fruit);
+        if (!fruit.type.isHazard)
+        {
+            m_LastLandingSpot = fruit.landingSpot;
+            m_LastLandingTime = m_RoundTime;
+        }
+
         GetPool(fruit.type).Push(fruit);
         if (caught)
             m_CaughtCount++;

@@ -134,8 +134,9 @@ public class CatchEffects : MonoBehaviour
             Emit(m_Splash, Effect.Splash, fruit.transform.position, fruit.type.color, 16);
         }
 
-        // Letting fruit to avoid fall is the right move, so it is not marked as a mistake.
-        if (caught == isHazard)
+        // Letting fruit to avoid fall is the right move, and a Fruit Rush forgives misses, so neither is marked
+        // as a mistake.
+        if (caught == isHazard && !(fruit.isBonus && !caught))
             Vibrate();
     }
 

@@ -6,7 +6,7 @@ This file is the single source of truth for the gameplay phase. Any session that
 
 - **Frozen version:** v0.3.1 on `main` (V0.3 game plus the iOS build settings). Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
 - **Work branch:** `gameplay`.
-- **Next step:** V2.0 step 2.
+- **Next step:** V2.0 step 3.
 - **Goal of the current run** (agreed with the user, 2026-12-03): turn 1.0 from a prototype into a finished Endless game: satisfying pacing and catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only. It ends in the full `v2.0` release and the merge into `main`, as the user chose; the release notes must say it was not tested on a phone.
 - **Not in this run:** levels (the user wants them once the gameplay is satisfying), missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
 - **Released before:** Fruit Drop AR 1.0 (`v1.0`) is on `main`.
@@ -467,12 +467,25 @@ Existing scripted rounds keep their hand-worked totals (205 and 90): the sim dri
     - `UiBuilder` now builds rounded cards, pills, icons, icon buttons and full screens, and holds the colours. Buttons have a face on a darker edge that sinks while held (`UiButton`), and report taps for the sound in step 7. `UiPanel` springs a card in; taps work from its first frame.
     - The scene's own HUD objects and the old panel layouts are still the old ones; steps 5 and 6 replace them.
   - **Sim:** `onboarding`, `onboarding-again`, `pause-menu` and `portrait` pass unchanged; every label fits in the new font.
-- [ ] 2. **Fair, satisfying pacing:**
+- [x] 2. **Fair, satisfying pacing:**
   - doubles from 45 s, rising 10 % → 25 %; the spread widens over 90 s
   - reachability rule: each landing spot within a comfortable turn (about 90°/s) of the previous landing
   - edge arrow to the next good fruit that is off-screen
   - Fruit Rush: about every 45 s, 6 s of fast good fruit in which misses cost no life, then a short breather
   - target: the modelled player's median round goes from 56 s to 75–120 s (`human-round`); record each try
+  - **Done.** The values are in `DifficultyCurve`; the spawner reads them.
+    - Reachability: the turn from the last landing, and to and from every fruit in the air, has to fit in the time between the landings at 90°/s, less 0.2 s to react. If no random spot fits, the best one is used and the fruit starts up to 0.8 s higher. A double whose second fruit would take more than 8° too much is left out. Rotten fruit keeps 0.45 m from good fruit that lands within 0.6 s of it.
+    - A drop skipped for lack of floor is tried again after 0.3 s, not after a whole interval.
+    - `FruitPointer.cs`: the arrow's direction is how far to turn and tilt, so for fruit behind the player it says "turn round".
+    - Fruit Rush: 45–51 s, 90–96 s and so on; a drop every 0.45 s, no rotten fruit, no doubles; `Fruit.isBonus` misses cost neither life nor streak and make no sound of failure. 2.5 s without drops follow.
+  - **Balance, measured in portrait.** The earlier figure (median 56 s) came from the editor's wide view, which sees 52.7° to each side; a phone held upright sees far less. `human-round` now runs at 1080×2400 with five rounds:
+
+    | | Round lengths | Median | Scores |
+    |---|---|---|---|
+    | v1.0 pacing | 43, 56, 64, 71, 78 s | 64 s | 785–3230 |
+    | V2.0 pacing | 78, 81, 91, 103, 114 s | **91 s** (target 75–120) | 3700–6165 |
+
+  - **Sim:** `curve` matches the new table; `pointer` points within 1° of the expected direction in four poses; `rush` ran 45.00–51.00 s with 14 drops as worked by hand, none rotten, 9 misses without losing a life, next drop 2.51 s after. `long-round`: 4 good fruit missed in three minutes (was about 14), rush switched off there. `score-round` 205, `feedback` and `hud-feedback` unchanged. EditMode 49 passed, PlayMode 1 passed.
 - [ ] 3. **Catch feel:**
   - caught fruit drops into the basket and shrinks away; the score still counts at the rim
   - "Perfect!" within 5 cm of the centre: +5 points before the multiplier, brighter burst

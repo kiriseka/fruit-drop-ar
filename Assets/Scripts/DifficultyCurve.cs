@@ -4,7 +4,9 @@ using UnityEngine;
 /// How a round gets harder the longer it lasts. Every value is a plain function of the round time in seconds,
 /// so the curve can be checked without playing a round. The numbers come from the proposed difficulty table,
 /// with the late part eased for V1.0 (shortest gap 0.85 s instead of 0.7 s, top speed ×1.45 instead of ×1.6)
-/// after a modelled human player lasted a median 56 s on the original. Meant to be tuned in playtests.
+/// after a modelled human player lasted a median 56 s on the original. V2.0 starts double drops and the wide
+/// spread later, keeps landings within a comfortable turn of each other, and adds the Fruit Rush.
+/// Meant to be tuned in playtests.
 /// </summary>
 [CreateAssetMenu(fileName = "DifficultyCurve", menuName = "Fruit Drop AR/Difficulty Curve")]
 public class DifficultyCurve : ScriptableObject
@@ -37,16 +39,24 @@ public class DifficultyCurve : ScriptableObject
 
     [SerializeField]
     [Tooltip("Seconds into the round at which landing spots reach the edges of the phone's view.")]
-    float m_HalfAngleRampSeconds = 60f;
+    float m_HalfAngleRampSeconds = 90f;
 
     [Header("Double drops")]
     [SerializeField]
     [Tooltip("Seconds into the round from which a drop can be two fruits at once.")]
-    float m_DoubleDropStartSeconds = 30f;
+    float m_DoubleDropStartSeconds = 45f;
 
     [SerializeField]
-    [Tooltip("Chance, from 0 to 1, that a drop is a double once doubles have started.")]
+    [Tooltip("Chance, from 0 to 1, that a drop is a double when doubles start.")]
+    float m_StartDoubleDropChance = 0.10f;
+
+    [SerializeField]
+    [Tooltip("Chance, from 0 to 1, that a drop is a double once the ramp is over.")]
     float m_DoubleDropChance = 0.25f;
+
+    [SerializeField]
+    [Tooltip("Seconds from the first doubles until they are at their most frequent.")]
+    float m_DoubleDropRampSeconds = 60f;
 
     [SerializeField]
     [Tooltip("Least distance, in meters, between the two landing spots of a double drop.")]
@@ -56,6 +66,33 @@ public class DifficultyCurve : ScriptableObject
     [Tooltip("Seconds between the two fruits of a double drop reaching the floor. " +
         "Two fruits half a meter apart that land together cannot both be caught, so the second starts higher.")]
     float m_DoubleDropLandingGap = 0.7f;
+
+    [Header("Reach")]
+    [SerializeField]
+    [Tooltip("How fast, in degrees per second, a player turns the phone from one landing spot to the next without " +
+        "rushing. Spots are picked so that no turn has to be faster.")]
+    float m_ComfortableTurnSpeed = 90f;
+
+    [SerializeField]
+    [Tooltip("Seconds of each turn left for noticing the next fruit.")]
+    float m_ReactionSeconds = 0.2f;
+
+    [Header("Fruit Rush")]
+    [SerializeField]
+    [Tooltip("Seconds from one Fruit Rush to the next. The first comes this long into the round. 0 for none.")]
+    float m_RushPeriod = 45f;
+
+    [SerializeField]
+    [Tooltip("Seconds a Fruit Rush lasts: good fruit only, and a miss costs nothing.")]
+    float m_RushSeconds = 6f;
+
+    [SerializeField]
+    [Tooltip("Seconds between drops during a Fruit Rush.")]
+    float m_RushInterval = 0.45f;
+
+    [SerializeField]
+    [Tooltip("Seconds without a drop after a Fruit Rush, to catch one's breath.")]
+    float m_BreatherSeconds = 2.5f;
 
     [Header("Fruit to avoid")]
     [SerializeField]
@@ -111,7 +148,55 @@ public class DifficultyCurve : ScriptableObject
     /// </summary>
     public float DoubleDropChance(float roundTime)
     {
-        return roundTime >= m_DoubleDropStartSeconds ? m_DoubleDropChance : 0f;
+        if (roundTime < m_DoubleDropStartSeconds)
+            return 0f;
+
+        return Mathf.Lerp(m_StartDoubleDropChance, m_DoubleDropChance, Ramp(roundTime - m_DoubleDropStartSeconds, m_DoubleDropRampSeconds));
+    }
+
+    /// <summary>
+    /// Seconds between drops during a Fruit Rush.
+    /// </summary>
+    public float rushInterval => m_RushInterval;
+
+    /// <summary>
+    /// Seconds without a drop after a Fruit Rush.
+    /// </summary>
+    public float breatherSeconds => m_BreatherSeconds;
+
+    /// <summary>
+    /// Seconds a Fruit Rush lasts.
+    /// </summary>
+    public float rushSeconds => m_RushSeconds;
+
+    /// <summary>
+    /// True while a Fruit Rush is on, <paramref name="roundTime"/> seconds into a round.
+    /// </summary>
+    public bool IsRush(float roundTime)
+    {
+        return m_RushPeriod > 0f && roundTime >= m_RushPeriod && roundTime % m_RushPeriod < m_RushSeconds;
+    }
+
+    /// <summary>
+    /// How many degrees more than is comfortable a player would have to turn to be at both of two landing spots in
+    /// time, seen from <paramref name="eye"/> and landing <paramref name="seconds"/> apart. 0 when it is easy.
+    /// </summary>
+    public float ExcessTurn(Vector3 eye, Vector3 spotA, Vector3 spotB, float seconds)
+    {
+        // The basket catches a little before its centre is under the fruit, which shortens every turn.
+        const float catchMargin = 0.1f;
+        var toA = spotA - eye;
+        var toB = spotB - eye;
+        float angle = Vector3.Angle(toA, toB) - Mathf.Atan(catchMargin / Mathf.Max(0.1f, Mathf.Min(toA.magnitude, toB.magnitude))) * Mathf.Rad2Deg;
+        return Mathf.Max(0f, angle - m_ComfortableTurnSpeed * Mathf.Max(0f, Mathf.Abs(seconds) - m_ReactionSeconds));
+    }
+
+    /// <summary>
+    /// Seconds it takes to turn this many degrees at a comfortable speed.
+    /// </summary>
+    public float SecondsToTurn(float degrees)
+    {
+        return degrees / Mathf.Max(1f, m_ComfortableTurnSpeed);
     }
 
     /// <summary>

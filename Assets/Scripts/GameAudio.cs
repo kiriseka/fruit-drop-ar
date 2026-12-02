@@ -141,7 +141,7 @@ public class GameAudio : MonoBehaviour
         bool isSpecial = fruit.type.streakBonus > 0 && m_GoldenClip != null;
         if (caught)
             Play(isHazard ? m_HazardClip : isSpecial ? m_GoldenClip : m_CatchClip);
-        else if (!isHazard)
+        else if (!isHazard && !fruit.isBonus)
             Play(m_MissClip);
     }
 

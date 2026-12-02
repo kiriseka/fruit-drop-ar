@@ -16,7 +16,7 @@ using Object = UnityEngine.Object;
 /// Play mode session; the log ends with "All done".
 /// </summary>
 [InitializeOnLoad]
-public static class SimTestDriver
+public static partial class SimTestDriver
 {
     const string k_LogPath = "Temp/SimTest.log";
     const string k_PendingKey = "SimTestDriver.Pending";
@@ -39,7 +39,7 @@ public static class SimTestDriver
     }
 
     // Every scenario, in the order the regression run plays them.
-    const string k_AllScenarios = "floor-edge,drop,marker,spawner,play,states,flow,hud,score-round,best,curve,picks,variety,feedback,onboarding,onboarding-again,point-memory,portrait,mobile,pause-menu,pause-menu-again,hud-feedback,screens,scene-polish,long-round";
+    const string k_AllScenarios = "floor-edge,drop,marker,spawner,play,states,flow,hud,score-round,best,curve,picks,variety,feedback,onboarding,onboarding-again,point-memory,portrait,mobile,pause-menu,pause-menu-again,hud-feedback,screens,scene-polish,long-round," + k_NewScenarios;
 
     static IEnumerator<float> s_Routine;
     static float s_ResumeTime;
@@ -188,7 +188,8 @@ public static class SimTestDriver
             PlayerPrefs.SetInt(k_SeenHowToPlayKey, 1);
 
         // The portrait scenarios play on a Realme 7-sized Game view; the size it had is put back afterwards.
-        if (scenario == "portrait" || scenario == "screens")
+        // The modelled player does too, because how far it has to turn depends on how much a phone sees.
+        if (Array.IndexOf(k_PortraitScenarios, scenario) >= 0)
         {
             PlayModeWindow.GetRenderingResolution(out uint width, out uint height);
             SessionState.SetString(k_RestoreSizeKey, $"{width}x{height}");
@@ -264,8 +265,8 @@ public static class SimTestDriver
             "hud-feedback" => HudFeedback(),
             "screens" => Screens(),
             "scene-polish" => ScenePolish(),
-            "human-round" => HumanRounds(3),
-            _ => null,
+            "human-round" => HumanRounds(5),
+            _ => NewScenario(scenario),
         };
 
         if (s_Routine == null)
@@ -273,6 +274,11 @@ public static class SimTestDriver
             Log($"FAIL: unknown scenario '{scenario}'");
             return;
         }
+
+        // Scripted rounds have totals worked out beforehand, so everything V2.0 adds to a round by itself stays out
+        // of them.
+        if (Array.IndexOf(k_FullGameScenarios, scenario) < 0)
+            SwitchOffExtras();
 
         Log($"Running {scenario}");
         s_ResumeTime = 0f;
@@ -2473,7 +2479,7 @@ public static class SimTestDriver
         var curve = AssetDatabase.LoadAssetAtPath<DifficultyCurve>(k_CurvePath);
         Log($"Round lengths {string.Join(", ", lengths.ConvertAll(l => l.ToString("F0")))} s; median {median:F0} s " +
             $"(curve: shortest gap {curve.SpawnInterval(1000f):F2} s, top speed x{curve.SpeedFactor(1000f):F2}). " +
-            $"{(median < 75f ? "Under 75 s: ease the late curve, as the plan says" : "75 s or more: keep the accepted numbers")}");
+            $"{(median < 75f ? "Under the target of 75-120 s" : median > 120f ? "Over the target of 75-120 s" : "Within the target of 75-120 s")}");
     }
 
     // Saves a Game view capture once play time reaches the given moment.
@@ -2504,9 +2510,9 @@ public static class SimTestDriver
         var rows = new (float t, float interval, float speed, float angle, float rotten, float doubles)[]
         {
             (0f, 2.00f, 1.00f, 20f, 0.02f, 0f),
-            (30f, 1.55f, 1.24f, 25f, 0.04f, 0.25f),
-            (60f, 1.10f, 1.45f, 30f, 0.06f, 0.25f),
-            (90f, 0.85f, 1.45f, 30f, 0.08f, 0.25f),
+            (30f, 1.55f, 1.24f, 23.333f, 0.04f, 0f),
+            (60f, 1.10f, 1.45f, 26.667f, 0.06f, 0.1375f),
+            (90f, 0.85f, 1.45f, 30f, 0.08f, 0.2125f),
             (120f, 0.85f, 1.45f, 30f, 0.10f, 0.25f),
         };
 
@@ -2527,7 +2533,7 @@ public static class SimTestDriver
                 $"double {doubles * 100f:F0} %: {(ok ? "as worked by hand" : "FAIL")}");
         }
 
-        Log($"Just before doubles start (29.9 s): double {curve.DoubleDropChance(29.9f) * 100f:F0} %. " +
+        Log($"Just before doubles start (44.9 s): double {curve.DoubleDropChance(44.9f) * 100f:F0} %. " +
             $"Phone that sees only 15 deg to each side, at 60 s: spread {curve.LandingHalfAngle(60f, 15f):F1} deg");
         Log(failures == 0 ? "Curve matches the table" : $"FAIL: {failures} rows differ");
         yield break;
@@ -2621,7 +2627,6 @@ public static class SimTestDriver
         void Spawned(Fruit fruit)
         {
             var spot = fruit.transform.position;
-            float height = spot.y - follower.floorHeight;
             spot.y = follower.floorHeight;
             var flat = spot - camera.transform.position;
             flat.y = 0f;
@@ -2629,7 +2634,7 @@ public static class SimTestDriver
             if (forward.sqrMagnitude < 0.0001f)
                 forward = Vector3.ProjectOnPlane(camera.transform.up, Vector3.up);
 
-            drops.Add((spawner.roundTime, Time.frameCount, fruit.type, fruit.speed / fruit.type.fallSpeed, height / fruit.speed, spot, Vector3.Angle(forward, flat)));
+            drops.Add((spawner.roundTime, Time.frameCount, fruit.type, fruit.speed / fruit.type.fallSpeed, fruit.secondsToLand, spot, Vector3.Angle(forward, flat)));
         }
 
         void Landed(Fruit fruit, bool caught) => landings.Add((spawner.roundTime, caught, fruit.type.isHazard));

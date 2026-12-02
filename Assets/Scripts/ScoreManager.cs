@@ -112,15 +112,19 @@ public class ScoreManager : MonoBehaviour
 
     void OnFruitLanded(Fruit fruit, bool caught)
     {
-        Apply(fruit.type, caught);
+        Apply(fruit.type, caught, fruit.isBonus);
     }
 
     /// <summary>
-    /// Scores one fruit that was caught or reached the floor.
+    /// Scores one fruit that was caught or reached the floor. Missing <paramref name="isBonus"/> fruit, as in a
+    /// Fruit Rush, costs neither a life nor the streak.
     /// </summary>
-    public void Apply(FruitType fruitType, bool caught)
+    public void Apply(FruitType fruitType, bool caught, bool isBonus = false)
     {
         if (m_Lives <= 0)
+            return;
+
+        if (isBonus && !caught)
             return;
 
         int scoreBefore = m_Score;
