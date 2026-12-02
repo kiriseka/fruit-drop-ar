@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1172389509174c640aa5545683b7e9a9, type: 3}
+  m_Name: UiTheme
+  m_EditorClassIdentifier: FruitDropAR::UiTheme
+  m_Font: {fileID: 11400000, guid: f985698b7c2597643a5520e12a60ff62, type: 2}
+  m_Panel: {fileID: 21300000, guid: dd010c3e1a817344fbe866ed146f15f4, type: 3}
+  m_Pill: {fileID: 21300000, guid: 9d62b6ed3c55a1345b693521cb687c97, type: 3}
+  m_Circle: {fileID: 21300000, guid: 0afaee64d3997f84d8d60f126c2d86d7, type: 3}
+  m_Ring: {fileID: 21300000, guid: 7b5e408caef1e2e4ca06e3702bf50ad1, type: 3}
+  m_Shadow: {fileID: 21300000, guid: a70f63f3edf246b4584bf1f12f45259c, type: 3}
+  m_EdgeGlow: {fileID: 21300000, guid: 5c6d3d06d935cf549b90b680eba9cccc, type: 3}
+  m_Icons:
+  - {fileID: 21300000, guid: f4c64992faf949b46a5e9d33ad71605e, type: 3}
+  - {fileID: 21300000, guid: c8cdbb4cc1be0b24cba3810a702eec32, type: 3}
+  - {fileID: 21300000, guid: 39fb2476353a22445bcd680da0e0d5be, type: 3}
+  - {fileID: 21300000, guid: 1d7ab551319f53a4db92906bc0af5042, type: 3}
+  - {fileID: 21300000, guid: 673d6d4e342e6874d89591933ab61a34, type: 3}
+  - {fileID: 21300000, guid: dfc49ac42f33e294cb5076fdffa408a0, type: 3}
+  - {fileID: 21300000, guid: 554ff75183c53d94f8b0bb391f567927, type: 3}
+  - {fileID: 21300000, guid: fbf5488a7ea85a045be35bd8450e6f6e, type: 3}
+  - {fileID: 21300000, guid: e62b9c370dd9145459a375e23fdf7bdc, type: 3}
+  - {fileID: 21300000, guid: 6844aad910707b14bb2d8cbbaf940bda, type: 3}
+  - {fileID: 21300000, guid: fccaec02c711fc54faaff2fd42078748, type: 3}
+  - {fileID: 21300000, guid: a4b4d0977c1968d43acb1f376c69df5f, type: 3}
+  - {fileID: 21300000, guid: ee812065825b76648a4b9a53340de226, type: 3}
+  - {fileID: 21300000, guid: c0a894e32714e704a903651d2af331fc, type: 3}
+  - {fileID: 21300000, guid: 3546886a1276c864e859d2b365182d2b, type: 3}
+  - {fileID: 21300000, guid: 50bac387c7604164ba7aa128684ddce2, type: 3}
+  - {fileID: 21300000, guid: a5995d56c72d259489b45b00206b3041, type: 3}
+  - {fileID: 21300000, guid: cece37c9d7a23454884aa7e052679731, type: 3}
+  - {fileID: 21300000, guid: f2d0f3291b867fd438e8ca4d9fec753c, type: 3}
+  - {fileID: 21300000, guid: 02d3bce54c0659d489568445006527c5, type: 3}
+  - {fileID: 21300000, guid: 14a3c4dcdd3a7ed49a53cecff03f9a48, type: 3}
+  - {fileID: 21300000, guid: 224cb24767ee8404d8cd797d2f98a1f1, type: 3}
+  - {fileID: 21300000, guid: 9405bd87590f5624d83c5fbd33f8d029, type: 3}

@@ -6,7 +6,7 @@ This file is the single source of truth for the gameplay phase. Any session that
 
 - **Frozen version:** v0.3.1 on `main` (V0.3 game plus the iOS build settings). Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
 - **Work branch:** `gameplay`.
-- **Next step:** V2.0 step 1 (see "V2.0 Finished Endless game").
+- **Next step:** V2.0 step 2.
 - **Goal of the current run** (agreed with the user, 2026-12-03): turn 1.0 from a prototype into a finished Endless game: satisfying pacing and catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only. It ends in the full `v2.0` release and the merge into `main`, as the user chose; the release notes must say it was not tested on a phone.
 - **Not in this run:** levels (the user wants them once the gameplay is satisfying), missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
 - **Released before:** Fruit Drop AR 1.0 (`v1.0`) is on `main`.
@@ -460,7 +460,13 @@ Existing scripted rounds keep their hand-worked totals (205 and 90): the sim dri
 
 - [x] 0. **Setup:** this section, and `Assets/Editor/CommandFile.cs`, so that sim runs, tests and builds can be started from a file.
   - **Done.** Baseline before any change: `floor-edge` floor y 0.004, plane after 0.5 s; `score-round` 205 as worked by hand.
-- [ ] 1. **Visual foundation:** Fredoka font (SIL OFL, licence beside it), generated rounded sprites and icons, a `UiTheme` asset read by `UiBuilder`, a press animation for buttons and a pop-in for panels.
+- [x] 1. **Visual foundation:** Fredoka font (SIL OFL, licence beside it), generated rounded sprites and icons, a `UiTheme` asset read by `UiBuilder`, a press animation for buttons and a pop-in for panels.
+  - **Done.**
+    - Font: `Assets/Fonts/Fredoka-SemiBold.ttf`, the 600 weight cut from the variable font of the Google Fonts repository with fontTools, licence in `Fredoka-OFL.txt`. Its text asset holds ASCII and the few signs the game uses (106 characters) and is static, so playing never rewrites it.
+    - `Assets/Editor/UiSpriteGenerator.cs` (menu **Generate UI Sprites**) draws 6 frames and 23 icons from distance formulas into `Assets/Textures/UI`. `UiThemeBuilder.cs` (menu **Build UI Theme**) collects them in `Assets/Resources/UiTheme.asset`.
+    - `UiBuilder` now builds rounded cards, pills, icons, icon buttons and full screens, and holds the colours. Buttons have a face on a darker edge that sinks while held (`UiButton`), and report taps for the sound in step 7. `UiPanel` springs a card in; taps work from its first frame.
+    - The scene's own HUD objects and the old panel layouts are still the old ones; steps 5 and 6 replace them.
+  - **Sim:** `onboarding`, `onboarding-again`, `pause-menu` and `portrait` pass unchanged; every label fits in the new font.
 - [ ] 2. **Fair, satisfying pacing:**
   - doubles from 45 s, rising 10 % → 25 %; the spread widens over 90 s
   - reachability rule: each landing spot within a comfortable turn (about 90°/s) of the previous landing
