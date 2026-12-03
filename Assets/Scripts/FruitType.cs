@@ -1,6 +1,19 @@
 using UnityEngine;
 
 /// <summary>
+/// What a falling pickup does when it is caught. Ordinary fruit is <see cref="None"/>.
+/// </summary>
+public enum PowerUpType
+{
+    None,
+    Magnet,
+    SlowTime,
+    DoublePoints,
+    Shield,
+    ExtraHeart,
+}
+
+/// <summary>
 /// One kind of falling fruit: how it looks, how fast it falls, what it is worth and how often it appears.
 /// The values come from the proposed scoring table and are meant to be tuned in playtests.
 /// </summary>
@@ -43,6 +56,17 @@ public class FruitType : ScriptableObject
     [Tooltip("Fruit to avoid: catching it costs a life, and letting it fall costs nothing.")]
     bool m_IsHazard;
 
+    [SerializeField]
+    [Tooltip("What it does when caught, for power-ups. A power-up scores no points, and missing one costs nothing.")]
+    PowerUpType m_PowerUp;
+
+    [SerializeField]
+    [Tooltip("Icon that stands for it in the HUD, by its name in the UI theme. Only for power-ups.")]
+    string m_Icon;
+
+    public PowerUpType powerUp => m_PowerUp;
+    public bool isPowerUp => m_PowerUp != PowerUpType.None;
+    public string icon => m_Icon;
     public string displayName => m_DisplayName;
     public GameObject prefab => m_Prefab;
     public Color color => m_Color;

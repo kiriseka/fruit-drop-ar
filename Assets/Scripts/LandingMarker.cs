@@ -6,6 +6,7 @@ using UnityEngine;
 /// The ring starts wide and closes in as the fruit comes down, so its size shows how long is left. When the
 /// fruit arrives the ring matches the basket's catch radius: a basket whose centre is inside it catches the fruit.
 /// Under fruit to avoid the ring is red and crossed out, so it does not take an eye for colour to tell.
+/// Under a power-up it is blue.
 /// </summary>
 public class LandingMarker : MonoBehaviour
 {
@@ -22,6 +23,10 @@ public class LandingMarker : MonoBehaviour
     [SerializeField]
     [Tooltip("Colour of the ring under fruit to avoid.")]
     Color m_HazardColor = new Color(0.90f, 0.22f, 0.21f, 1f);
+
+    [SerializeField]
+    [Tooltip("Colour of the ring under a power-up.")]
+    Color m_PowerUpColor = new Color(0.247f, 0.757f, 0.878f, 1f);
 
     [SerializeField]
     [Tooltip("Ring with a cross, for fruit to avoid.")]
@@ -73,6 +78,12 @@ public class LandingMarker : MonoBehaviour
             if (m_HazardTexture != null)
                 m_Block.SetTexture(k_BaseMap, m_HazardTexture);
 
+            m_Renderer.SetPropertyBlock(m_Block);
+        }
+        else if (fruitType != null && fruitType.isPowerUp)
+        {
+            m_Block ??= new MaterialPropertyBlock();
+            m_Block.SetColor(k_BaseColor, m_PowerUpColor);
             m_Renderer.SetPropertyBlock(m_Block);
         }
         else

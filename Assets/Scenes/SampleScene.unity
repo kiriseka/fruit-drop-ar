@@ -616,6 +616,8 @@ GameObject:
   - component: {fileID: 437348686}
   - component: {fileID: 437348687}
   - component: {fileID: 437348688}
+  - component: {fileID: 437348690}
+  - component: {fileID: 437348689}
   m_Layer: 0
   m_Name: Game
   m_TagString: Untagged
@@ -772,6 +774,52 @@ MonoBehaviour:
   m_Material: {fileID: 2100000, guid: 50f8a740d67a59d4ebb6adde75e50106, type: 2}
   m_Size: 0.3
   m_Seconds: 2.2
+--- !u!114 &437348689
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 437348681}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab02d9058382f0d4d8ce9954adde81b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FruitDropAR::PowerUpAura
+  m_PowerUps: {fileID: 0}
+  m_Floor: {fileID: 0}
+  m_ShieldSize: 0.42
+--- !u!114 &437348690
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 437348681}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ce1d2b77dd8788489e9125746637724, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FruitDropAR::PowerUpManager
+  m_Types:
+  - {fileID: 11400000, guid: d23c20dc21fb0e441a95ef7c35d591fc, type: 2}
+  - {fileID: 11400000, guid: 74ac836d245b71d4fa7af186a28d9b3b, type: 2}
+  - {fileID: 11400000, guid: 57b97949cffdcf740826be5ee5f669be, type: 2}
+  - {fileID: 11400000, guid: 28c9ee2a3f72f4e4aa127ee4d693f364, type: 2}
+  - {fileID: 11400000, guid: 0b3be76a2fc4f304ca87639b838bab4e, type: 2}
+  m_Spawner: {fileID: 0}
+  m_Score: {fileID: 0}
+  m_Game: {fileID: 0}
+  m_Floor: {fileID: 0}
+  m_FirstDropSeconds: 20
+  m_DropInterval: {x: 18, y: 28}
+  m_MagnetSeconds: 6
+  m_MagnetRadius: 0.45
+  m_MagnetSpeed: 1.3
+  m_MagnetReachSeconds: 0.9
+  m_SlowSeconds: 6
+  m_SlowFactor: 0.5
+  m_DoubleSeconds: 8
 --- !u!1 &494189873
 GameObject:
   m_ObjectHideFlags: 0
@@ -2138,6 +2186,7 @@ MonoBehaviour:
   m_Score: {fileID: 437348685}
   m_Floor: {fileID: 331264294}
   m_Spawner: {fileID: 0}
+  m_PowerUps: {fileID: 0}
   m_LossColor: {r: 0.9, g: 0.22, b: 0.21, a: 1}
   m_Lifetime: 0.9
   m_Rise: 140
@@ -2189,6 +2238,7 @@ MonoBehaviour:
   m_Score: {fileID: 0}
   m_Game: {fileID: 0}
   m_Spawner: {fileID: 0}
+  m_PowerUps: {fileID: 0}
   m_FlashAlpha: 0.75
   m_FlashSeconds: 0.6
   m_LastLifeAlpha: 0.3

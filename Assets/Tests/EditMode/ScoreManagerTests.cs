@@ -7,7 +7,7 @@ using UnityEngine;
 /// </summary>
 static class TestFruit
 {
-    public static FruitType Make(int points, int streakBonus = 0, bool isHazard = false, float spawnWeight = 1f)
+    public static FruitType Make(int points, int streakBonus = 0, bool isHazard = false, float spawnWeight = 1f, PowerUpType powerUp = PowerUpType.None)
     {
         var fruitType = ScriptableObject.CreateInstance<FruitType>();
         var serialized = new SerializedObject(fruitType);
@@ -15,6 +15,7 @@ static class TestFruit
         serialized.FindProperty("m_StreakBonus").intValue = streakBonus;
         serialized.FindProperty("m_IsHazard").boolValue = isHazard;
         serialized.FindProperty("m_SpawnWeight").floatValue = spawnWeight;
+        serialized.FindProperty("m_PowerUp").enumValueIndex = (int)powerUp;
         serialized.ApplyModifiedPropertiesWithoutUndo();
         return fruitType;
     }

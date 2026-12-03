@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 735f15fb7ad549f44bbe798389f273c3, type: 3}
+  m_Name: Magnet
+  m_EditorClassIdentifier: FruitDropAR::FruitType
+  m_DisplayName: Magnet
+  m_Prefab: {fileID: 2849836920101701104, guid: f1a3c7f8ed01c6c44920badfdf30ecc8, type: 3}
+  m_Color: {r: 0.62, g: 0.42, b: 0.91, a: 1}
+  m_Radius: 0.062
+  m_Points: 0
+  m_FallSpeed: 0.8
+  m_SpawnWeight: 1
+  m_StreakBonus: 0
+  m_IsHazard: 0
+  m_PowerUp: 1
+  m_Icon: Magnet

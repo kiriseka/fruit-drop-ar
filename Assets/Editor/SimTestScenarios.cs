@@ -11,10 +11,10 @@ using Object = UnityEngine.Object;
 /// </summary>
 public static partial class SimTestDriver
 {
-    const string k_NewScenarios = "pointer,rush,catch-feel";
+    const string k_NewScenarios = "pointer,rush,catch-feel,power-ups";
 
     // Played on a Game view the size of the Realme 7.
-    static readonly string[] k_PortraitScenarios = { "portrait", "screens", "human-round", "pointer", "rush", "catch-feel" };
+    static readonly string[] k_PortraitScenarios = { "portrait", "screens", "human-round", "pointer", "rush", "catch-feel", "power-ups" };
 
     // Played with everything the game has. Every other scenario leaves out what would change a planned round.
     static readonly string[] k_FullGameScenarios = { "human-round", "rush", "catch-feel" };
@@ -28,6 +28,7 @@ public static partial class SimTestDriver
             "pointer" => Pointer(),
             "rush" => Rush(),
             "catch-feel" => CatchFeel(),
+            "power-ups" => PowerUps(),
             _ => null,
         };
     }
@@ -41,6 +42,10 @@ public static partial class SimTestDriver
         var score = Object.FindAnyObjectByType<ScoreManager>();
         if (score != null)
             score.perfectEnabled = false;
+
+        var powerUps = Object.FindAnyObjectByType<PowerUpManager>();
+        if (powerUps != null)
+            powerUps.dropsEnabled = false;
     }
 
     static void SetField(object target, string field, object value)
@@ -229,13 +234,25 @@ public static partial class SimTestDriver
 
         spawner.fruitLanded += Landed;
         float start = Time.time;
+
+        // Aimed at where each fruit was going to land at first, because the magnet moves the spot.
+        Fruit aimedAt = null;
+        int aimedIndex = -1;
+        var spot = Vector3.zero;
         while (index < offsets.Length && game.state == GameStateManager.GameState.Playing && Time.time - start < 60f)
         {
             var next = NextToLand(spawner, follower, false);
+            if (next != null && (next != aimedAt || index != aimedIndex))
+            {
+                aimedAt = next;
+                aimedIndex = index;
+                spot = next.landingSpot;
+            }
+
             if (next != null && float.IsNaN(offsets[index]))
                 simCamera.rotation = Quaternion.Euler(89f, simCamera.eulerAngles.y, 0f);
             else if (next != null)
-                LookAt(next.landingSpot + Vector3.right * offsets[index]);
+                LookAt(spot + Vector3.right * offsets[index]);
 
             yield return 0f;
         }
@@ -330,5 +347,212 @@ public static partial class SimTestDriver
         }
 
         Log($"On the last life ({score.lives}) the edge went between {lowest:F2} and {highest:F2}: {Check(score.lives == 1 && lowest < 0.05f && highest > 0.25f && highest < 0.31f)}");
+    }
+
+    static FruitType LoadPowerUp(PowerUpType powerUp) => LoadType($"PowerUps/{powerUp}");
+
+    /// <summary>
+    /// V2.0 step 4: every power-up, first on its own schedule and then one after another in a planned order.
+    /// Worked by hand: 10 with the magnet, 2 x 20 with double points, and 10 with the shield make 60 points; the
+    /// shield blocks one miss and one rotten catch, the next miss costs a life, and the heart brings it back.
+    /// </summary>
+    static IEnumerator<float> PowerUps()
+    {
+        var follower = Object.FindAnyObjectByType<FloorBasketFollower>();
+        var game = Object.FindAnyObjectByType<GameStateManager>();
+        var spawner = Object.FindAnyObjectByType<FruitSpawner>();
+        var score = Object.FindAnyObjectByType<ScoreManager>();
+        var powerUps = Object.FindAnyObjectByType<PowerUpManager>();
+        ARStatusText.showDebugInEditor = false;
+        var start = ScanAndStart(follower, game);
+        while (start.MoveNext())
+            yield return start.Current;
+
+        FruitType red = LoadType("RedApple"), rotten = LoadType("RottenApple");
+        const float none = float.NaN;
+        var results = new List<string>();
+        void Note(int i, Fruit fruit, bool caught) => results.Add($"{fruit.type.displayName} {(caught ? "caught" : "missed")}");
+
+        // 1. The schedule: the first one is due 20 s into the round. One let go costs nothing and the next is 18-28 s on.
+        float due = powerUps.timeUntilDrop + spawner.playTime;
+        Log($"First power-up due {due:F1} s into the round: {Check(Mathf.Abs(due - 20f) < 0.2f)}");
+        Fruit dropped = null;
+        void Spawned(Fruit fruit) => dropped = fruit.type.isPowerUp ? fruit : dropped;
+        spawner.fruitSpawned += Spawned;
+        spawner.StopSpawning();
+        spawner.StartSpawning();
+        SetField(spawner, "m_TimeUntilSpawn", 1f);
+        SetField(powerUps, "m_TimeUntilDrop", 0.2f);
+        powerUps.dropsEnabled = true;
+        float waitStart = Time.time;
+        while (dropped == null && Time.time - waitStart < 4f)
+            yield return 0f;
+
+        powerUps.dropsEnabled = false;
+        spawner.fruitSpawned -= Spawned;
+        SetField(spawner, "m_TimeUntilSpawn", 30f);
+        if (dropped == null)
+        {
+            Log("FAIL: no power-up dropped");
+            yield break;
+        }
+
+        Log($"Dropped a {dropped.type.displayName}, the next in {powerUps.timeUntilDrop:F1} s: {Check(powerUps.timeUntilDrop > 17.8f && powerUps.timeUntilDrop <= 28f && dropped.type.powerUp != PowerUpType.ExtraHeart)}");
+        simCamera.rotation = Quaternion.Euler(89f, simCamera.eulerAngles.y, 0f);
+        while (dropped.isFalling)
+            yield return 0f;
+
+        Log($"Let go: lives {score.lives}, score {score.score}, missed count {spawner.missedCount}: {Check(score.lives == 3 && score.score == 0 && spawner.missedCount == 0)}");
+
+        // 2. What each looks like on the way down.
+        foreach (var type in powerUps.types)
+        {
+            spawner.StopSpawning();
+            spawner.StartSpawning();
+            spawner.QueueTypes(new[] { type });
+            while (spawner.activeFruit.Count == 0)
+                yield return 0f;
+
+            var bubble = spawner.activeFruit[0];
+            while (bubble.secondsToLand > 0.4f)
+            {
+                LookAt(bubble.landingSpot + Vector3.right * 0.3f);
+                yield return 0f;
+            }
+
+            Capture($"power-{type.powerUp}");
+            yield return 0.1f;
+        }
+
+        // 3. Magnet: fruit landing 0.35 m beside the basket comes in, rotten fruit does not.
+        var play = PlayAimed(new[] { LoadPowerUp(PowerUpType.Magnet), red, rotten }, new[] { 0f, 0.35f, 0.35f }, follower, spawner, game, Note);
+        bool captured = false;
+        while (play.MoveNext())
+        {
+            if (!captured && powerUps.IsActive(PowerUpType.Magnet) && spawner.activeFruit.Count > 0 && spawner.activeFruit[0].secondsToLand < 0.6f)
+            {
+                captured = true;
+                Capture("power-magnet-on");
+            }
+
+            yield return play.Current;
+        }
+
+        Log($"Magnet: {string.Join(", ", results)}; {powerUps.Remaining(PowerUpType.Magnet):F1} s left; score {score.score}: " +
+            Check(results.Count == 3 && results[1].EndsWith("caught") && results[2].EndsWith("missed") && score.score == 10));
+        results.Clear();
+
+        // 4. Double points.
+        play = PlayAimed(new[] { LoadPowerUp(PowerUpType.DoublePoints), red, red }, new[] { 0f, 0f, 0f }, follower, spawner, game, Note);
+        while (play.MoveNext())
+            yield return play.Current;
+
+        Log($"Double points: {string.Join(", ", results)}; score {score.score} (50): {Check(score.score == 50)}");
+        results.Clear();
+
+        // 5. Shield: waits for a mistake, blocks a miss, keeps the streak. A second one blocks a rotten catch.
+        // Nothing falls while the double points run out.
+        spawner.StopSpawning();
+        spawner.StartSpawning();
+        SetField(spawner, "m_TimeUntilSpawn", 30f);
+        while (powerUps.IsActive(PowerUpType.DoublePoints))
+            yield return 0f;
+
+        bool shieldAfterMiss = true, shieldBeforeMiss = false;
+        int streakAfterMiss = 0;
+        play = PlayAimed(new[] { LoadPowerUp(PowerUpType.Shield), red, red, LoadPowerUp(PowerUpType.Shield), rotten, red }, new[] { 0f, none, 0f, 0f, 0f, none }, follower, spawner, game, (i, fruit, caught) =>
+        {
+            Note(i, fruit, caught);
+            if (i == 0)
+                shieldBeforeMiss = true;
+
+            if (i == 1)
+            {
+                shieldAfterMiss = score.hasShield;
+                streakAfterMiss = score.streak;
+                CaptureAt(Time.time + 0.1f, "Temp/SimTest-power-blocked.png");
+            }
+
+            if (i == 4)
+                results.Add($"(lives {score.lives}, score {score.score}, streak {score.streak})");
+        });
+        captured = false;
+        while (play.MoveNext())
+        {
+            if (!captured && score.hasShield && results.Count == 4)
+            {
+                captured = true;
+                CaptureAt(Time.time + 0.5f, "Temp/SimTest-power-shield-on.png");
+            }
+
+            yield return play.Current;
+        }
+
+        Log($"Shield: {string.Join(", ", results)}; after the first miss streak {streakAfterMiss} (3), shield {shieldAfterMiss}; at the end lives {score.lives} (2), score {score.score} (60): " +
+            Check(shieldBeforeMiss && !shieldAfterMiss && streakAfterMiss == 3 && score.lives == 2 && score.score == 60 && score.streak == 0));
+        results.Clear();
+
+        // 6. The extra heart gives the life back, and a second one does nothing.
+        play = PlayAimed(new[] { LoadPowerUp(PowerUpType.ExtraHeart), LoadPowerUp(PowerUpType.ExtraHeart) }, new[] { 0f, 0f }, follower, spawner, game, (i, fruit, caught) => results.Add($"{score.lives}"));
+        while (play.MoveNext())
+            yield return play.Current;
+
+        // Read at the landing, before or after the manager hears of it, so only the end counts.
+        Log($"Extra heart twice: lives {score.lives} (3): {Check(score.lives == 3)}");
+        results.Clear();
+
+        // 7. Slow time: half the speed, the clock of the difficulty too, and a pause uses none of it up.
+        play = PlayAimed(new[] { LoadPowerUp(PowerUpType.SlowTime), red, red, red, red, red }, new[] { 0f, 0f, 0f, 0f, 0f, 0f }, follower, spawner, game, Note);
+        float slowStarted = -1f, slowEnded = -1f, slowSpeed = 0f, paused = 0f, fullSpeed = 0f, roundAtStart = 0f, roundDuring = 0f, playAtStart = 0f, playDuring = 0f;
+        while (play.MoveNext())
+        {
+            bool slow = powerUps.IsActive(PowerUpType.SlowTime);
+            if (slow && slowStarted < 0f)
+            {
+                slowStarted = Time.time;
+                roundAtStart = spawner.roundTime;
+                playAtStart = spawner.playTime;
+            }
+
+            var falling = spawner.activeFruit.Count > 0 ? spawner.activeFruit[0] : null;
+            if (slow && falling != null && slowSpeed == 0f)
+            {
+                // Measured from how it moves, not from what it says.
+                float height = falling.transform.position.y, at = Time.time;
+                yield return 0.25f;
+                slowSpeed = (height - falling.transform.position.y) / (Time.time - at);
+                Capture("power-slow-on");
+                float left = powerUps.Remaining(PowerUpType.SlowTime);
+                game.PauseByPlayer();
+                float pauseStart = Time.time;
+                yield return 2f;
+                float leftAfter = powerUps.Remaining(PowerUpType.SlowTime);
+                game.ResumeByPlayer();
+                while (game.state != GameStateManager.GameState.Playing)
+                    yield return 0f;
+
+                paused = Time.time - pauseStart;
+                Log($"Paused with {left:F2} s of slow time left, {leftAfter:F2} s after 2 s: {Check(Mathf.Abs(left - leftAfter) < 0.05f)}");
+            }
+
+            if (slow)
+            {
+                roundDuring = spawner.roundTime - roundAtStart;
+                playDuring = spawner.playTime - playAtStart;
+            }
+            else if (slowStarted >= 0f && slowEnded < 0f)
+            {
+                slowEnded = Time.time;
+            }
+
+            if (slowEnded >= 0f && falling != null && fullSpeed == 0f)
+                fullSpeed = falling.speed;
+
+            yield return play.Current;
+        }
+
+        Log($"Slow time: lasted {slowEnded - slowStarted - paused:F2} s of play (6), fruit at {slowSpeed:F2} m/s then {fullSpeed:F2} m/s, round clock moved {roundDuring:F2} s in {playDuring:F2} s: " +
+            Check(Mathf.Abs(slowEnded - slowStarted - paused - 6f) < 0.15f && Mathf.Abs(slowSpeed / fullSpeed - 0.5f) < 0.06f && Mathf.Abs(roundDuring / playDuring - 0.5f) < 0.02f));
+        Log($"Fruit: {string.Join(", ", results)}");
     }
 }

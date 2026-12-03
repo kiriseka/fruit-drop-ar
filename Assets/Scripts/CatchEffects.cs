@@ -116,6 +116,12 @@ public class CatchEffects : MonoBehaviour
 
     void OnFruitLanded(Fruit fruit, bool caught)
     {
+        if (fruit.type.isPowerUp)
+        {
+            OnPowerUpLanded(fruit, caught);
+            return;
+        }
+
         bool isHazard = fruit.type.isHazard;
         var basket = m_Floor != null && m_Floor.basket != null ? m_Floor.basket.transform : null;
         if (caught && basket != null)
@@ -138,6 +144,17 @@ public class CatchEffects : MonoBehaviour
         // as a mistake.
         if (caught == isHazard && !(fruit.isBonus && !caught))
             Vibrate();
+    }
+
+    // A burst in the power-up's colour when caught; a small pop of the bubble when it is let go, which is no mistake.
+    void OnPowerUpLanded(Fruit fruit, bool caught)
+    {
+        Emit(m_Splash, Effect.Splash, fruit.transform.position, fruit.type.color, caught ? 24 : 8);
+        if (!caught || m_Floor == null || m_Floor.basket == null)
+            return;
+
+        Emit(m_Sparkle, Effect.Sparkle, m_Floor.basket.transform.position + Vector3.up * 0.1f, fruit.type.color, 30);
+        StartBounce(m_Floor.basket.transform);
     }
 
     void OnStateChanged(GameStateManager.GameState state)

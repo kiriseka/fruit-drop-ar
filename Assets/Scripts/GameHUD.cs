@@ -277,7 +277,7 @@ public class GameHUD : MonoBehaviour
         if (m_StatsText != null)
         {
             // The clock of the round stops while it is paused, so this is the time actually played.
-            int seconds = m_Spawner != null ? Mathf.FloorToInt(m_Spawner.roundTime) : 0;
+            int seconds = m_Spawner != null ? Mathf.FloorToInt(m_Spawner.playTime) : 0;
             m_StatsText.text = $"{m_Score.caughtCount} caught · best streak {m_Score.bestStreak} · {seconds / 60}:{seconds % 60:00}";
         }
     }

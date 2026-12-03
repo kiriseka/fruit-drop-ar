@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Unity.Collections;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
@@ -204,6 +205,11 @@ public static partial class SimTestDriver
         }
 
         PlayerPrefs.Save();
+
+        // The PlayMode tests leave their own empty scene open for a moment after they report that they are done.
+        if (EditorSceneManager.GetActiveScene().path != SceneSetup.scenePath)
+            EditorSceneManager.OpenScene(SceneSetup.scenePath);
+
         EditorApplication.EnterPlaymode();
     }
 
@@ -2405,7 +2411,7 @@ public static partial class SimTestDriver
             var missTimes = new List<float>();
             void Landed(Fruit fruit, bool caught)
             {
-                if (!caught && !fruit.type.isHazard)
+                if (!caught && !fruit.type.isHazard && !fruit.type.isPowerUp)
                     missTimes.Add(spawner.roundTime);
             }
 

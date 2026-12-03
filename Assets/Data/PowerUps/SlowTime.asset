@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 735f15fb7ad549f44bbe798389f273c3, type: 3}
+  m_Name: SlowTime
+  m_EditorClassIdentifier: FruitDropAR::FruitType
+  m_DisplayName: Slow time
+  m_Prefab: {fileID: 5895032593865052261, guid: 0db9c2ac009d8b44685a4017fb094a17, type: 3}
+  m_Color: {r: 0.18, g: 0.62, b: 0.9, a: 1}
+  m_Radius: 0.062
+  m_Points: 0
+  m_FallSpeed: 0.8
+  m_SpawnWeight: 1
+  m_StreakBonus: 0
+  m_IsHazard: 0
+  m_PowerUp: 2
+  m_Icon: Slow

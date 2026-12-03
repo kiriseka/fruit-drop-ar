@@ -34,6 +34,10 @@ public class ScorePopups : MonoBehaviour
     FruitSpawner m_Spawner;
 
     [SerializeField]
+    [Tooltip("Reports power-ups. Found in the scene when left empty.")]
+    PowerUpManager m_PowerUps;
+
+    [SerializeField]
     [Tooltip("Colour of the points that fruit to avoid takes away.")]
     Color m_LossColor = new Color(0.90f, 0.22f, 0.21f, 1f);
 
@@ -68,6 +72,9 @@ public class ScorePopups : MonoBehaviour
         if (m_Spawner == null)
             m_Spawner = FindAnyObjectByType<FruitSpawner>();
 
+        if (m_PowerUps == null)
+            m_PowerUps = FindAnyObjectByType<PowerUpManager>();
+
         // Under the score bar, which ends 370 units below the top of the safe area.
         var callout = UiBuilder.NewText("Combo Callout", transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), "", 96f, UiBuilder.lemon, TextAlignmentOptions.Center);
         callout.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -83,11 +90,15 @@ public class ScorePopups : MonoBehaviour
         if (m_Spawner != null)
             m_Spawner.rushChanged += OnRushChanged;
 
+        if (m_PowerUps != null)
+            m_PowerUps.activated += OnPowerUp;
+
         if (m_Score == null)
             return;
 
         m_Score.fruitScored += OnFruitScored;
         m_Score.changed += OnScoreChanged;
+        m_Score.shieldUsed += OnShieldUsed;
     }
 
     void OnDisable()
@@ -95,11 +106,15 @@ public class ScorePopups : MonoBehaviour
         if (m_Spawner != null)
             m_Spawner.rushChanged -= OnRushChanged;
 
+        if (m_PowerUps != null)
+            m_PowerUps.activated -= OnPowerUp;
+
         if (m_Score == null)
             return;
 
         m_Score.fruitScored -= OnFruitScored;
         m_Score.changed -= OnScoreChanged;
+        m_Score.shieldUsed -= OnShieldUsed;
     }
 
     void OnFruitScored(FruitType fruitType, int points)
@@ -129,6 +144,16 @@ public class ScorePopups : MonoBehaviour
             CallOut($"Combo ×{multiplier}");
 
         m_LastMultiplier = multiplier;
+    }
+
+    void OnPowerUp(FruitType type)
+    {
+        CallOut(type.displayName + "!");
+    }
+
+    void OnShieldUsed()
+    {
+        CallOut("Blocked!");
     }
 
     void OnRushChanged(bool on)

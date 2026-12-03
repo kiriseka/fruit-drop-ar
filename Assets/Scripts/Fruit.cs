@@ -52,9 +52,10 @@ public class Fruit : MonoBehaviour
     public FloorBasketFollower floor => m_Floor;
 
     /// <summary>
-    /// How fast the fruit is falling, in meters per second: its type's speed times the round's speed factor.
+    /// How fast the fruit is falling, in meters per second: its type's speed times the round's speed factor,
+    /// less during slow time.
     /// </summary>
-    public float speed => m_Type != null ? m_Type.fallSpeed * m_SpeedFactor : 0f;
+    public float speed => m_Type != null ? m_Type.fallSpeed * m_SpeedFactor * timeFactor : 0f;
 
     /// <summary>
     /// Fruit of a Fruit Rush: a miss costs nothing. Set at launch.
@@ -108,6 +109,22 @@ public class Fruit : MonoBehaviour
     }
 
     /// <summary>
+    /// How fast time passes for this fruit: 1 normally, less during slow time.
+    /// </summary>
+    public float timeFactor { get; set; } = 1f;
+
+    /// <summary>
+    /// Moves the fruit over the floor toward a point, at most <paramref name="distance"/> meters, without changing
+    /// its height. The landing spot moves with it.
+    /// </summary>
+    public void MoveSideways(Vector3 target, float distance)
+    {
+        var position = transform.position;
+        target.y = position.y;
+        transform.position = Vector3.MoveTowards(position, target, distance);
+    }
+
+    /// <summary>
     /// Starts a fall from <paramref name="position"/>. <paramref name="landed"/> is called once, with true for a catch
     /// and false for a miss. <paramref name="released"/> is called when the fruit has hidden itself and can be used again.
     /// </summary>
@@ -142,7 +159,7 @@ public class Fruit : MonoBehaviour
         var from = transform.position;
         var to = from + Vector3.down * (speed * Time.deltaTime);
         transform.position = to;
-        transform.Rotate(0f, m_SpinSpeed * Time.deltaTime, 0f, Space.World);
+        transform.Rotate(0f, m_SpinSpeed * timeFactor * Time.deltaTime, 0f, Space.World);
 
         // The basket is created once tracking starts, so look for its catcher until it exists.
         if (m_Catcher == null && m_Floor.basket != null)
@@ -150,7 +167,7 @@ public class Fruit : MonoBehaviour
 
         if (m_Catcher != null && m_Floor.isBasketVisible && m_Catcher.IsCatch(from, to, out float distance))
         {
-            m_IsPerfect = !m_Type.isHazard && distance <= m_Catcher.perfectRadius;
+            m_IsPerfect = !m_Type.isHazard && !m_Type.isPowerUp && distance <= m_Catcher.perfectRadius;
             Land(true);
         }
         else if (to.y - m_Type.radius <= m_Floor.floorHeight)

@@ -160,6 +160,14 @@ public class GameAudio : MonoBehaviour
 
     void OnFruitLanded(Fruit fruit, bool caught)
     {
+        if (fruit.type.isPowerUp)
+        {
+            if (caught)
+                Play(m_GoldenClip);
+
+            return;
+        }
+
         bool isHazard = fruit.type.isHazard;
         bool isSpecial = fruit.type.streakBonus > 0 && m_GoldenClip != null;
         if (caught && !isHazard && !isSpecial)

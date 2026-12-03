@@ -72,6 +72,47 @@ public class ScoreManager : MonoBehaviour
     public int perfectCount => m_PerfectCount;
 
     /// <summary>
+    /// Lives at the start of a round, which is also the most a player can have.
+    /// </summary>
+    public int startingLives => m_StartingLives;
+
+    /// <summary>
+    /// What every catch's points are multiplied by on top of the combo: 2 during double points.
+    /// </summary>
+    public int pointsFactor { get; set; } = 1;
+
+    /// <summary>
+    /// True while a shield waits to block the next mistake.
+    /// </summary>
+    public bool hasShield { get; private set; }
+
+    /// <summary>
+    /// Called when the shield has blocked a mistake and is gone.
+    /// </summary>
+    public event Action shieldUsed;
+
+    /// <summary>
+    /// Protects the player from the next mistake: no life, no streak and no points are lost.
+    /// </summary>
+    public void GiveShield()
+    {
+        hasShield = true;
+        changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Gives back one lost life. Nothing happens with full lives, or once the round is over.
+    /// </summary>
+    public void AddLife()
+    {
+        if (m_Lives <= 0 || m_Lives >= m_StartingLives)
+            return;
+
+        m_Lives++;
+        changed?.Invoke();
+    }
+
+    /// <summary>
     /// True while <see cref="fruitScored"/> reports a perfect catch.
     /// </summary>
     public bool isPerfectCatch { get; private set; }
@@ -127,6 +168,8 @@ public class ScoreManager : MonoBehaviour
         m_Lives = m_StartingLives;
         m_CaughtCount = 0;
         m_PerfectCount = 0;
+        pointsFactor = 1;
+        hasShield = false;
         m_BestStreak = 0;
         m_HighScoreAtRoundStart = m_HighScore;
         changed?.Invoke();
@@ -146,8 +189,18 @@ public class ScoreManager : MonoBehaviour
         if (m_Lives <= 0)
             return;
 
-        if (isBonus && !caught)
+        // What a power-up does is up to the PowerUpManager; missing one costs nothing.
+        if (fruitType.isPowerUp || (isBonus && !caught))
             return;
+
+        // A mistake is catching fruit to avoid or missing any other.
+        if (caught == fruitType.isHazard && hasShield)
+        {
+            hasShield = false;
+            shieldUsed?.Invoke();
+            changed?.Invoke();
+            return;
+        }
 
         int scoreBefore = m_Score;
         isPerfectCatch = isPerfect && perfectEnabled && caught && !fruitType.isHazard;
@@ -163,7 +216,7 @@ public class ScoreManager : MonoBehaviour
         }
         else if (caught)
         {
-            m_Score += (fruitType.points + (isPerfectCatch ? m_PerfectBonus : 0)) * multiplier;
+            m_Score += (fruitType.points + (isPerfectCatch ? m_PerfectBonus : 0)) * multiplier * pointsFactor;
             m_PerfectCount += isPerfectCatch ? 1 : 0;
             m_Streak += 1 + fruitType.streakBonus;
             m_CaughtCount++;

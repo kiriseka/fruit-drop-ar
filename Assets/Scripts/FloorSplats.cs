@@ -84,7 +84,7 @@ public class FloorSplats : MonoBehaviour
 
     void OnFruitLanded(Fruit fruit, bool caught)
     {
-        if (caught)
+        if (caught || fruit.type.isPowerUp)
             return;
 
         int i = m_Next;

@@ -85,6 +85,8 @@ public class FruitSpawner : MonoBehaviour
     Vector3 m_LastLandingSpot;
     float m_LastLandingTime = float.NegativeInfinity;
     float m_RoundTime;
+    float m_PlayTime;
+    float m_TimeFactor = 1f;
     float m_TimeUntilSpawn;
     int m_CaughtCount;
     int m_MissedCount;
@@ -141,6 +143,33 @@ public class FruitSpawner : MonoBehaviour
     public float roundTime => m_RoundTime;
 
     /// <summary>
+    /// Seconds the round has been played, slow time counted in full. For showing; the difficulty goes by
+    /// <see cref="roundTime"/>.
+    /// </summary>
+    public float playTime => m_PlayTime;
+
+    /// <summary>
+    /// How fast time passes in the round: 1 normally, less during slow time. It slows the falling fruit, the gap
+    /// between drops and the clock the difficulty goes by, all together. Back to 1 with every new round.
+    /// </summary>
+    public float timeFactor
+    {
+        get => m_TimeFactor;
+        set
+        {
+            m_TimeFactor = value;
+            foreach (var fruit in m_ActiveFruit)
+                fruit.timeFactor = value;
+        }
+    }
+
+    /// <summary>
+    /// A power-up that takes the place of the next regular drop, so that it never adds to what there is to catch.
+    /// Null once it has dropped.
+    /// </summary>
+    public FruitType nextPowerUp { get; set; }
+
+    /// <summary>
     /// While true, no fruit is dropped and fruit already falling hangs in the air.
     /// </summary>
     public bool isPaused
@@ -169,6 +198,9 @@ public class FruitSpawner : MonoBehaviour
         m_CaughtCount = 0;
         m_MissedCount = 0;
         m_RoundTime = 0f;
+        m_PlayTime = 0f;
+        timeFactor = 1f;
+        nextPowerUp = null;
         m_TimeUntilSpawn = m_FirstSpawnDelay;
         m_LastLandingTime = float.NegativeInfinity;
         isPaused = false;
@@ -207,8 +239,9 @@ public class FruitSpawner : MonoBehaviour
             return;
 
         // Counting with deltaTime rather than comparing against Time.time means a pause also stops both clocks.
-        m_RoundTime += Time.deltaTime;
-        m_TimeUntilSpawn -= Time.deltaTime;
+        m_PlayTime += Time.deltaTime;
+        m_RoundTime += Time.deltaTime * m_TimeFactor;
+        m_TimeUntilSpawn -= Time.deltaTime * m_TimeFactor;
         bool hasCurve = m_Difficulty != null;
         bool rush = hasCurve && rushEnabled && m_Difficulty.IsRush(m_RoundTime);
         if (rush != m_IsRush)
@@ -223,6 +256,12 @@ public class FruitSpawner : MonoBehaviour
 
         float halfAngle = !hasCurve ? m_LandingHalfAngle
             : rush ? StartHalfAngle() : m_Difficulty.LandingHalfAngle(m_RoundTime, HalfHorizontalFieldOfView());
+
+        // A power-up lands where fruit lands at the start of a round, which is easy to get to.
+        bool isPowerUp = nextPowerUp != null && !rush;
+        if (isPowerUp)
+            halfAngle = StartHalfAngle();
+
         float interval = !hasCurve ? m_SpawnInterval : rush ? m_Difficulty.rushInterval : m_Difficulty.SpawnInterval(m_RoundTime);
         if (!TryPickLandingSpot(halfAngle, out var spot))
         {
@@ -234,7 +273,10 @@ public class FruitSpawner : MonoBehaviour
         }
 
         m_TimeUntilSpawn += interval;
-        var fruitType = NextType(rush);
+        var fruitType = isPowerUp ? nextPowerUp : NextType(rush);
+        if (isPowerUp)
+            nextPowerUp = null;
+
         if (fruitType == null)
             return;
 
@@ -244,7 +286,7 @@ public class FruitSpawner : MonoBehaviour
             spot = MakeReachable(fruitType, spot, halfAngle, speedFactor, ref height);
 
         var first = Spawn(fruitType, spot, height, speedFactor, rush);
-        if (hasCurve && !rush && m_ScriptedTypes.Count == 0 && UnityEngine.Random.value < m_Difficulty.DoubleDropChance(m_RoundTime))
+        if (hasCurve && !rush && !isPowerUp && m_ScriptedTypes.Count == 0 && UnityEngine.Random.value < m_Difficulty.DoubleDropChance(m_RoundTime))
             SpawnSecond(first, halfAngle, speedFactor);
     }
 
@@ -296,7 +338,7 @@ public class FruitSpawner : MonoBehaviour
 
         foreach (var other in m_ActiveFruit)
         {
-            float gap = secondsToLand - other.secondsToLand;
+            float gap = secondsToLand - other.secondsToLand * m_TimeFactor;
             if (other.type.isHazard == fruitType.isHazard)
             {
                 if (!fruitType.isHazard)
@@ -329,7 +371,7 @@ public class FruitSpawner : MonoBehaviour
             return;
 
         float speed = fruitType.fallSpeed * speedFactor;
-        float seconds = first.secondsToLand + m_Difficulty.doubleDropLandingGap;
+        float seconds = first.secondsToLand * m_TimeFactor + m_Difficulty.doubleDropLandingGap;
         float minSeparation = m_Difficulty.doubleDropMinSeparation;
         bool found = false;
         var best = Vector3.zero;
@@ -469,6 +511,7 @@ public class FruitSpawner : MonoBehaviour
         var fruit = pool.Count > 0 ? pool.Pop() : Instantiate(fruitType.prefab, transform).GetComponent<Fruit>();
         m_ActiveFruit.Add(fruit);
         fruit.Launch(fruitType, spot + Vector3.up * height, speedFactor, m_Floor, OnFruitLanded, isBonus, OnFruitReleased);
+        fruit.timeFactor = m_TimeFactor;
         fruitSpawned?.Invoke(fruit);
         return fruit;
     }
@@ -483,6 +526,13 @@ public class FruitSpawner : MonoBehaviour
         }
 
         m_SettlingFruit.Add(fruit);
+        if (fruit.type.isPowerUp)
+        {
+            Debug.Log($"[FruitSpawner] Power-up {fruit.type.displayName} {(caught ? "caught" : "let go")}");
+            fruitLanded?.Invoke(fruit, caught);
+            return;
+        }
+
         if (caught)
             m_CaughtCount++;
         else

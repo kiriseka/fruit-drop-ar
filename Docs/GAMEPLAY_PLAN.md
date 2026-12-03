@@ -6,7 +6,7 @@ This file is the single source of truth for the gameplay phase. Any session that
 
 - **Frozen version:** v0.3.1 on `main` (V0.3 game plus the iOS build settings). Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
 - **Work branch:** `gameplay`.
-- **Next step:** V2.0 step 4.
+- **Next step:** V2.0 step 5.
 - **Goal of the current run** (agreed with the user, 2026-12-03): turn 1.0 from a prototype into a finished Endless game: satisfying pacing and catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only. It ends in the full `v2.0` release and the merge into `main`, as the user chose; the release notes must say it was not tested on a phone.
 - **Not in this run:** levels (the user wants them once the gameplay is satisfying), missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
 - **Released before:** Fruit Drop AR 1.0 (`v1.0`) is on `main`.
@@ -498,13 +498,18 @@ Existing scripted rounds keep their hand-worked totals (205 and 90): the sim dri
     - `GameAudio.CatchPitch`: a pentatonic scale over the five catches to the next multiplier, starting a semitone higher with each multiplier, capped after 24.
     - `FloorSplats.cs` (six reused squares, 2.2 s) and `ScreenGlow.cs` (red flash, pulse on the last life, gold in a Fruit Rush). `Assets/Editor/FloorArtGenerator.cs` (menu **Generate Floor Art**) draws the splat and the crossed-out ring.
   - **Sim `catch-feel`:** perfect, perfect, 9 cm off, missed, perfect: 55 points and 3 perfect as worked by hand; pitches 1.000, 1.122, 1.260, then 1.000 after the miss; one splat, edge flash 0.68 just after the miss and 0 after 0.8 s; on the last life the edge pulses between 0.00 and 0.28. `drop`, `marker`, `feedback`, `flow` and `score-round` (205) unchanged. EditMode 51 passed.
-- [ ] 4. **Power-ups** (`FruitType` gains a power-up field; new `PowerUpManager`):
+- [x] 4. **Power-ups** (`FruitType` gains a power-up field; new `PowerUpManager`):
   - Magnet 6 s: fruit landing within 0.45 m of the basket curves into it, rotten fruit does not
   - Slow time 6 s: fruit and pace at half speed, never through `Time.timeScale`
   - Double points 8 s, on top of the combo
   - Shield: blocks the next lost life and keeps the streak, held until used
   - Extra heart: +1 life up to 3, only dropped when one is missing
   - glass bubbles with an icon and a cyan ring; missing one costs nothing; the first at about 20 s, then one every 18–28 s; timers stop in pauses
+  - `FruitType.powerUp` marks a power-up; `PowerUpManager` has the schedule and the timers, `ScoreManager` the points factor, shield and extra life, `FruitSpawner.timeFactor` the slow time. `PowerUpAura` draws the shield's and the magnet's rings on the floor. `Fruit Drop > Build Power-ups` makes the five prefabs and data assets.
+  - `power-ups`, all worked by hand first: first one due at 20.0 s, the next 18–28 s on; one let go costs nothing; the magnet brings in an apple 0.35 m away and leaves the rotten one; score 10 → 50 → 60; the shield blocks a miss (streak stays 3) and a rotten catch; the heart brings lives from 2 to 3 and not to 4; slow time 0.41 against 0.83 m/s, lasts 6.0 s of play, and a 2 s pause uses none of it.
+  - Found on the way: bubbles of 8 cm radius touched the floor before their middle passed the 7 cm rim, so they could never be caught. Now 6.2 cm, and a test holds everything that falls to it.
+  - A power-up first dropped **beside** the regular fruit, which made rounds shorter (median 80 s). It now takes the place of a drop. `human-round`, 5 rounds: 71, 80, 87, 107, 118 s, median **87 s**. That is the same as without power-ups (91 s) within what five rounds can show; the modelled player does not use them cleverly.
+  - Tests: 64 EditMode and 1 PlayMode pass.
 - [ ] 5. **Round HUD:** rounded score and hearts pills, combo bar, power-up chips with a draining ring, hints only as a toast when the player must act, "New best!" mid-round.
 - [ ] 6. **Screens and flow:** home screen with a scanning guide, four-page How to play that can be reopened, Settings with credits, Home and confirmations in the pause menu, animated Game Over with the fruit caught per type, problem screens (camera refused, AR not supported, ARCore missing).
 - [ ] 7. **Sound:** generated music loop with its own switch; button, countdown, combo, perfect, power-up and Rush sounds.

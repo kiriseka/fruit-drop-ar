@@ -129,6 +129,6 @@ public class FruitPointer : MonoBehaviour
         float urgency = 1f - Mathf.Clamp01(target.secondsToLand / 2f);
         float beat = 1f + 0.08f * urgency * Mathf.Sin(Time.time * 14f);
         m_Arrow.localScale = Vector3.one * (Mathf.Lerp(0.7f, 1f, urgency) * beat);
-        m_HeadImage.color = Color.Lerp(target.type.color, Color.white, 0.15f).WithAlpha(1f);
+        m_HeadImage.color = target.type.isPowerUp ? UiBuilder.sky : Color.Lerp(target.type.color, Color.white, 0.15f).WithAlpha(1f);
     }
 }

@@ -9,7 +9,7 @@ using UnityEngine;
 /// </summary>
 public static class SceneSetup
 {
-    const string k_ScenePath = "Assets/Scenes/SampleScene.unity";
+    public const string scenePath = "Assets/Scenes/SampleScene.unity";
 
     [MenuItem("Fruit Drop/Set Up Scene")]
     static void Run()
@@ -18,8 +18,8 @@ public static class SceneSetup
             throw new InvalidOperationException("Leave Play mode first");
 
         var scene = EditorSceneManager.GetActiveScene();
-        if (scene.path != k_ScenePath)
-            scene = EditorSceneManager.OpenScene(k_ScenePath);
+        if (scene.path != scenePath)
+            scene = EditorSceneManager.OpenScene(scenePath);
 
         var safeArea = Find("Safe Area");
         Ensure<FruitPointer>(safeArea);
@@ -27,6 +27,17 @@ public static class SceneSetup
 
         var splats = Ensure<FloorSplats>(Find("Game"));
         SetReference(splats, "m_Material", AssetDatabase.LoadAssetAtPath<Material>(FloorArtGenerator.splatMaterialPath));
+
+        var powerUps = Ensure<PowerUpManager>(Find("Game"));
+        var types = new System.Collections.Generic.List<UnityEngine.Object>();
+        foreach (PowerUpType powerUp in Enum.GetValues(typeof(PowerUpType)))
+        {
+            if (powerUp != PowerUpType.None)
+                types.Add(AssetDatabase.LoadAssetAtPath<FruitType>($"{PowerUpBuilder.dataFolder}/{powerUp}.asset"));
+        }
+
+        SetReferences(powerUps, "m_Types", types);
+        Ensure<PowerUpAura>(Find("Game"));
 
         EditorSceneManager.SaveScene(scene);
         Debug.Log("[SceneSetup] Scene is up to date");
@@ -50,6 +61,23 @@ public static class SceneSetup
 
         var serialized = new SerializedObject(component);
         serialized.FindProperty(property).objectReferenceValue = value;
+        if (serialized.ApplyModifiedPropertiesWithoutUndo())
+            EditorSceneManager.MarkSceneDirty(component.gameObject.scene);
+    }
+
+    static void SetReferences(Component component, string property, System.Collections.Generic.List<UnityEngine.Object> values)
+    {
+        var serialized = new SerializedObject(component);
+        var list = serialized.FindProperty(property);
+        list.arraySize = values.Count;
+        for (int i = 0; i < values.Count; i++)
+        {
+            if (values[i] == null)
+                throw new InvalidOperationException($"Nothing to put in {component.GetType().Name}.{property}[{i}]");
+
+            list.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+        }
+
         if (serialized.ApplyModifiedPropertiesWithoutUndo())
             EditorSceneManager.MarkSceneDirty(component.gameObject.scene);
     }
