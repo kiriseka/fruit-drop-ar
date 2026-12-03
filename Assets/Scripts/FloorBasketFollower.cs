@@ -17,6 +17,9 @@ using UnityEngine.XR.ARSubsystems;
 [RequireComponent(typeof(XROrigin))]
 public class FloorBasketFollower : MonoBehaviour
 {
+    // How much closer to an edge than asked still counts as room for the basket.
+    const float k_EdgeTolerance = 0.02f;
+
     /// <summary>
     /// Where the current floor height came from, from least to most reliable.
     /// </summary>
@@ -436,12 +439,17 @@ public class FloorBasketFollower : MonoBehaviour
     }
 
     /// <summary>
-    /// Moves a point on the floor level inside the detected floor planes. A point already inside one is kept;
-    /// otherwise it goes to the nearest edge of the floor, pulled in so the whole basket rests on it.
+    /// Moves a point on the floor level to where the whole basket rests on the detected floor planes. A point where it
+    /// already does is kept; otherwise it goes to the nearest such spot. Planes too narrow for the basket are only used
+    /// when there is no other.
     /// </summary>
     public Vector3 ClampToFloor(Vector3 point)
     {
+        if (IsOnDetectedFloor(point))
+            return point;
+
         bool foundFloor = false;
+        bool foundRoom = false;
         float closestDistance = float.MaxValue;
         var closest = point;
         var flatPoint = new Vector2(point.x, point.z);
@@ -455,22 +463,22 @@ public class FloorBasketFollower : MonoBehaviour
             if (boundary.Length < 3)
                 continue;
 
-            foundFloor = true;
             var localPoint = plane.transform.InverseTransformPoint(point);
-            var planePoint = new Vector2(localPoint.x, localPoint.z);
-            if (IsInsidePolygon(boundary, planePoint))
-                return point;
+            var planePoint = PullInside(boundary, new Vector2(localPoint.x, localPoint.z), plane.centerInPlaneSpace, m_EdgeInset, out float room);
+            bool hasRoom = room >= m_EdgeInset - k_EdgeTolerance;
+            if (foundRoom && !hasRoom)
+                continue;
 
-            var edgePoint = GetClosestPointOnPolygon(boundary, planePoint);
-            edgePoint += Vector2.ClampMagnitude(plane.centerInPlaneSpace - edgePoint, m_EdgeInset);
-
-            var worldPoint = plane.transform.TransformPoint(new Vector3(edgePoint.x, 0f, edgePoint.y));
+            var worldPoint = plane.transform.TransformPoint(new Vector3(planePoint.x, 0f, planePoint.y));
             float distance = (new Vector2(worldPoint.x, worldPoint.z) - flatPoint).sqrMagnitude;
-            if (distance < closestDistance)
+            if (distance < closestDistance || hasRoom && !foundRoom)
             {
                 closestDistance = distance;
                 closest = worldPoint;
             }
+
+            foundFloor = true;
+            foundRoom |= hasRoom;
         }
 
         if (!foundFloor)
@@ -478,6 +486,61 @@ public class FloorBasketFollower : MonoBehaviour
 
         closest.y = m_FloorHeight;
         return closest;
+    }
+
+    /// <summary>
+    /// Moves a point inside a floor plane until it is <paramref name="inset"/> away from every edge, corners included.
+    /// A plane too small for that is asked for a little less than it has, so there is still a spot to find.
+    /// <paramref name="room"/> is how far from its edges the plane lets a point be, at most the inset. It does not
+    /// depend on the point, so a point moved once stays where it is when it is moved again.
+    /// </summary>
+    public static Vector2 PullInside(NativeArray<Vector2> polygon, Vector2 point, Vector2 center, float inset, out float room)
+    {
+        // Asking a narrow plane for more than it has sends the point from one side to the other and back, so less is
+        // asked for each time.
+        var roomiest = center;
+        room = float.NegativeInfinity;
+        for (float wanted = inset; wanted > 0.01f && room < wanted - 0.001f; wanted *= 0.8f)
+        {
+            var spot = PullInsideOnce(polygon, center, center, wanted, out float spotRoom);
+            if (spotRoom > room)
+            {
+                room = spotRoom;
+                roomiest = spot;
+            }
+        }
+
+        bool fits = room >= inset - 0.001f;
+        float target = fits ? inset : room * 0.8f;
+        var pulled = PullInsideOnce(polygon, point, center, target, out float depth);
+        return depth >= target - k_EdgeTolerance ? pulled : roomiest;
+    }
+
+    static Vector2 PullInsideOnce(NativeArray<Vector2> polygon, Vector2 point, Vector2 center, float inset, out float depth)
+    {
+        var best = point;
+        depth = float.NegativeInfinity;
+        for (int i = 0; i < 48; i++)
+        {
+            var nearest = GetClosestPointOnPolygon(polygon, point);
+            float distance = (point - nearest).magnitude;
+            float pointDepth = IsInsidePolygon(polygon, point) ? distance : -distance;
+            if (pointDepth > depth)
+            {
+                depth = pointDepth;
+                best = point;
+            }
+
+            if (pointDepth >= inset - 0.001f)
+                break;
+
+            // Away from the nearest edge, as far as is missing and a millimeter for rounding. That may come too close
+            // to another one, which the next turn puts right. A sharp corner takes many turns.
+            var inward = distance > 0.0001f ? (point - nearest) / distance * Mathf.Sign(pointDepth) : (center - point).normalized;
+            point += inward * (inset - pointDepth + 0.001f);
+        }
+
+        return best;
     }
 
     static bool IsInsidePolygon(NativeArray<Vector2> polygon, Vector2 point)

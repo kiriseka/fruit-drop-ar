@@ -11,10 +11,10 @@ using Object = UnityEngine.Object;
 /// </summary>
 public static partial class SimTestDriver
 {
-    const string k_NewScenarios = "pointer,rush,catch-feel,power-ups,home-flow,settings,problem-screens,audio";
+    const string k_NewScenarios = "pointer,rush,catch-feel,power-ups,home-flow,settings,problem-screens,audio,layout-tall,layout-short,layout-tablet";
 
     // Played on a Game view the size of the Realme 7.
-    static readonly string[] k_PortraitScenarios = { "portrait", "screens", "human-round", "pointer", "rush", "catch-feel", "power-ups", "home-flow", "settings", "problem-screens" };
+    static readonly string[] k_PortraitScenarios = { "portrait", "screens", "human-round", "pointer", "rush", "catch-feel", "power-ups", "home-flow", "settings", "problem-screens", "layout-tall", "layout-short", "layout-tablet" };
 
     // Played with everything the game has. Every other scenario leaves out what would change a planned round.
     static readonly string[] k_FullGameScenarios = { "human-round", "rush", "catch-feel" };
@@ -33,6 +33,9 @@ public static partial class SimTestDriver
             "settings" => SettingsScreen(),
             "problem-screens" => ProblemScreens(),
             "audio" => Audio(),
+            "layout-tall" => Layout("tall"),
+            "layout-short" => Layout("short"),
+            "layout-tablet" => Layout("tablet"),
             _ => null,
         };
     }
@@ -855,5 +858,154 @@ public static partial class SimTestDriver
         yield return 1.2f;
         Log($"Music on again: running {music.isRunning}, calm {music.calmVolume:F2}, apart {music.drift} samples: {Check(music.isRunning && music.drift == 0)}");
         GameSettings.musicOn = musicWasOn;
+    }
+
+    // Every text on screen fits its box, every button is inside the screen and big enough for a finger, and no two
+    // buttons that can be pressed overlap.
+    static void CheckScreen(string shape, string screen)
+    {
+        var problems = new List<string>();
+        int texts = 0;
+        foreach (var text in Object.FindObjectsByType<TMPro.TextMeshProUGUI>())
+        {
+            if (text.text.Length == 0 || !text.isActiveAndEnabled)
+                continue;
+
+            texts++;
+            var needed = text.GetRenderedValues(true);
+            var box = text.rectTransform.rect.size;
+            if (needed.x > box.x + 2f || needed.y > box.y + 2f || text.isTextOverflowing)
+                problems.Add($"{text.name} needs {needed.x:F0}x{needed.y:F0}, has {box.x:F0}x{box.y:F0}");
+        }
+
+        var buttons = new List<(string name, Rect rect)>();
+        float dpi = Screen.height / 6.5f;
+        foreach (var button in Object.FindObjectsByType<UnityEngine.UI.Button>())
+        {
+            if (!button.isActiveAndEnabled || !CanTap(button))
+                continue;
+
+            var rect = ScreenRect((RectTransform)button.transform);
+            if (rect.xMin < 0f || rect.yMin < 0f || rect.xMax > Screen.width || rect.yMax > Screen.height)
+                problems.Add($"{button.name} is partly off the screen");
+
+            // 7 mm, on a screen that is 6.5 inches high.
+            if (Mathf.Min(rect.width, rect.height) < dpi * 7f / 25.4f)
+                problems.Add($"{button.name} is only {Mathf.Min(rect.width, rect.height) / dpi * 25.4f:F1} mm");
+
+            foreach (var other in buttons)
+            {
+                if (rect.Overlaps(other.rect))
+                    problems.Add($"{button.name} overlaps {other.name}");
+            }
+
+            buttons.Add((button.name, rect));
+        }
+
+        Capture($"layout-{shape}-{screen}");
+        Log($"{screen}: {texts} texts, {buttons.Count} buttons: {(problems.Count == 0 ? "ok" : "FAIL: " + string.Join("; ", problems))}");
+    }
+
+    /// <summary>
+    /// V2.0 step 8: every screen on a tall phone, a short phone and a tablet.
+    /// </summary>
+    static IEnumerator<float> Layout(string shape)
+    {
+        var follower = Object.FindAnyObjectByType<FloorBasketFollower>();
+        var game = Object.FindAnyObjectByType<GameStateManager>();
+        var spawner = Object.FindAnyObjectByType<FruitSpawner>();
+        var score = Object.FindAnyObjectByType<ScoreManager>();
+        var powerUps = Object.FindAnyObjectByType<PowerUpManager>();
+        var help = Object.FindAnyObjectByType<HowToPlayPanel>();
+        var problem = Object.FindAnyObjectByType<ProblemScreen>();
+        ARStatusText.showDebugInEditor = false;
+        yield return 0.6f;
+        Log($"Game view {Screen.width}x{Screen.height}");
+        CheckScreen(shape, "scanning");
+        yield return 0.2f;
+        foreach (ProblemScreen.Problem kind in Enum.GetValues(typeof(ProblemScreen.Problem)))
+        {
+            problem.simulated = kind;
+            yield return 0.5f;
+            if (kind != ProblemScreen.Problem.None)
+                CheckScreen(shape, kind.ToString());
+
+            yield return 0.2f;
+        }
+
+        problem.simulated = ProblemScreen.Problem.None;
+        var wait = WaitForPlaneFloor(follower);
+        while (wait.MoveNext())
+            yield return wait.Current;
+
+        var scan = ScanRoom(10f);
+        while (scan.MoveNext())
+            yield return scan.Current;
+
+        yield return 1.5f;
+        CheckScreen(shape, "home");
+        yield return 0.2f;
+        Tap("Settings Button");
+        yield return 0.5f;
+        CheckScreen(shape, "settings");
+        yield return 0.2f;
+        Tap("Settings Done Button");
+        yield return 0.2f;
+        Tap("How To Button");
+        for (int i = 0; i < help.pageCount; i++)
+        {
+            yield return 0.5f;
+            CheckScreen(shape, $"howto-{i + 1}");
+            yield return 0.2f;
+            Tap(i < help.pageCount - 1 ? "Next Button" : "Got It Button");
+        }
+
+        yield return 0.2f;
+        Tap("Start Button");
+        yield return 0.5f;
+        CheckScreen(shape, "countdown");
+        var countdown = WaitForPlaying(game);
+        while (countdown.MoveNext())
+            yield return countdown.Current;
+
+        // As full as the HUD gets: a score of six figures, every power-up at work and the highest multiplier.
+        SetField(spawner, "m_TimeUntilSpawn", 30f);
+        SetField(score, "m_Streak", 24);
+        for (int i = 0; i < 3; i++)
+            score.Apply(LoadType("GoldenApple"), true);
+
+        SetField(score, "m_Score", 123456);
+        score.Apply(LoadType("RedApple"), true);
+        foreach (var type in powerUps.types)
+            powerUps.Activate(type);
+
+        yield return 1.5f;
+        CheckScreen(shape, "round");
+        yield return 0.2f;
+        Tap("Pause Button");
+        yield return 0.5f;
+        CheckScreen(shape, "pause");
+        yield return 0.2f;
+        Tap("Home Button Pause");
+        yield return 0.5f;
+        CheckScreen(shape, "confirm");
+        yield return 0.2f;
+        Tap("Confirm No Button");
+        yield return 0.2f;
+        Tap("Resume Button");
+        countdown = WaitForPlaying(game);
+        while (countdown.MoveNext())
+            yield return countdown.Current;
+
+        foreach (string name in new[] { "GreenApple", "Orange", "Lemon", "RedApple" })
+            score.Apply(LoadType(name), true);
+
+        for (int i = 0; i < 4; i++)
+            score.Apply(LoadType("RedApple"), false);
+
+        yield return 3f;
+        CheckScreen(shape, "gameover");
+        yield return 0.3f;
+        PlayerPrefs.DeleteKey("FruitDropAR.HighScore");
     }
 }

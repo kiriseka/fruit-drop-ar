@@ -193,6 +193,10 @@ public class GameHUD : MonoBehaviour
         UiBuilder.NewIcon("Icon", back.transform, Vector2.one * 0.26f, Vector2.one * 0.74f, type.icon, Color.white);
         var ring = UiBuilder.NewImage("Ring", back.transform, Vector2.zero, Vector2.one, Color.white);
         ring.sprite = UiTheme.current.ring;
+
+        // A dark edge is left around it, or the white ring could not be seen in front of a white wall.
+        ring.rectTransform.offsetMin = Vector2.one * 6f;
+        ring.rectTransform.offsetMax = Vector2.one * -6f;
         ring.type = Image.Type.Filled;
         ring.fillMethod = Image.FillMethod.Radial360;
         ring.fillOrigin = (int)Image.Origin360.Top;

@@ -6,7 +6,7 @@ This file is the single source of truth for the gameplay phase. Any session that
 
 - **Frozen version:** v0.3.1 on `main` (V0.3 game plus the iOS build settings). Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
 - **Work branch:** `gameplay`.
-- **Next step:** V2.0 step 8.
+- **Next step:** V2.0 step 9 (release).
 - **Goal of the current run** (agreed with the user, 2026-12-03): turn 1.0 from a prototype into a finished Endless game: satisfying pacing and catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only. It ends in the full `v2.0` release and the merge into `main`, as the user chose; the release notes must say it was not tested on a phone.
 - **Not in this run:** levels (the user wants them once the gameplay is satisfying), missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
 - **Released before:** Fruit Drop AR 1.0 (`v1.0`) is on `main`.
@@ -531,7 +531,15 @@ Existing scripted rounds keep their hand-worked totals (205 and 90): the sim dri
   - `audio`: the layers run 0 samples apart and have the planned loudness on the home screen (0.40 and 0), in a round (0.40 and 0.40) and in a pause (0.16 and 0); switched off they stop; each event plays its own sound and nothing else. `feedback` and `catch-feel` pass. 72 EditMode and 1 PlayMode tests pass.
   - Found on the way: the fade that ends each effect also ended the music, which left a click at every turn of the loop. The loops have no fade now.
   - Nobody has **listened** to it yet. Whether the music is pleasant, and loud enough against the effects on a phone's speaker, is for the phone test.
-- [ ] 8. **Leftovers and full check:** corner inset in `ClampToFloor`; layouts at 1080×2400, 1080×1920 and 1600×2560; full regression and tests.
+- [x] 8. **Leftovers and full check:** corner inset in `ClampToFloor`; layouts at 1080×2400, 1080×1920 and 1600×2560; full regression and tests.
+  - **Corner inset:** `FloorBasketFollower.PullInside` keeps the basket the edge inset away from every edge, corners included.
+    - It also moves points that are inside the plane but too close to its edge; those were kept as they were before.
+    - Planes too narrow for the basket are only used when there is no other, and the basket then stands about in their middle.
+    - A point moved once stays there when it is moved again.
+  - **Sim `floor-edge`:** it now scans for 10 s first, as a player does; the planes found in the first seconds are often 0.2–0.3 m and too small for the basket. The basket stops 0.150–0.151 m from the edge at all four yaws in six runs (0.05–0.07 m in corners before).
+  - **Layouts:** new scenarios `layout-tall` (1080×2400), `layout-short` (1080×1920) and `layout-tablet` (1600×2560) open every screen and check that texts fit, buttons are on screen, at least 7 mm and not covering each other. All ok, and every capture was looked at.
+  - **Power-up chips:** a dark edge around the white timer ring, which could not be seen in front of a white wall.
+  - **Full regression:** all 36 scenarios as expected; no errors from the game in the console. `human-round`: 78, 79, 82, 86, 88 s, median **82 s** (target 75–120). EditMode 96 and PlayMode 1 passed.
 - [ ] 9. **Release 2.0:** version 2.0.0 (code 13), APK, Xcode export, notes with a phone checklist, tag `v2.0`, full release, fast-forward `main`.
 
 ## Resume prompt (for scheduled tasks)

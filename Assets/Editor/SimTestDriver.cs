@@ -194,7 +194,12 @@ public static partial class SimTestDriver
         {
             PlayModeWindow.GetRenderingResolution(out uint width, out uint height);
             SessionState.SetString(k_RestoreSizeKey, $"{width}x{height}");
-            PlayModeWindow.SetCustomRenderingResolution(1080, 2400, "Realme 7");
+            if (scenario == "layout-short")
+                PlayModeWindow.SetCustomRenderingResolution(1080, 1920, "Short phone");
+            else if (scenario == "layout-tablet")
+                PlayModeWindow.SetCustomRenderingResolution(1600, 2560, "Tablet");
+            else
+                PlayModeWindow.SetCustomRenderingResolution(1080, 2400, "Realme 7");
         }
 
         // Sound and vibration start on in every scenario but pause-menu-again, which checks what pause-menu left.
@@ -424,10 +429,21 @@ public static partial class SimTestDriver
         if (!follower.hasPlaneFloor)
             yield break;
 
-        // Let the floor height glide onto the plane estimate.
-        yield return 3f;
+        // As much floor as the game asks for before a round. The first planes are too small for the basket.
+        var scan = ScanRoom(10f);
+        while (scan.MoveNext())
+            yield return scan.Current;
+
+        yield return 1f;
         var camera = Camera.main.transform;
         Log($"Floor y {follower.floorHeight:F3}, phone {camera.position.y - follower.floorHeight:F2} m above it");
+
+        // A plane narrower than 0.3 m explains a basket closer than 0.15 m to its edge.
+        foreach (var plane in planeManager.trackables)
+        {
+            if (Mathf.Abs(plane.center.y - follower.floorHeight) < 0.1f)
+                Log($"Floor plane {plane.trackableId}: {plane.size.x:F2} x {plane.size.y:F2} m");
+        }
 
         var startRotation = simCamera.rotation;
         for (int i = 0; i < 4; i++)
