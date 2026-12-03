@@ -75,6 +75,7 @@ public class FruitSpawner : MonoBehaviour
     float m_HazardClearSeconds = 0.6f;
 
     readonly List<Fruit> m_ActiveFruit = new List<Fruit>();
+    readonly List<Fruit> m_SettlingFruit = new List<Fruit>();
     readonly Dictionary<FruitType, Stack<Fruit>> m_Pools = new Dictionary<FruitType, Stack<Fruit>>();
     readonly Queue<FruitType> m_ScriptedTypes = new Queue<FruitType>();
     Camera m_Camera;
@@ -191,13 +192,13 @@ public class FruitSpawner : MonoBehaviour
         m_IsSpawning = false;
         SetRush(false);
         m_ScriptedTypes.Clear();
-        foreach (var fruit in m_ActiveFruit)
-        {
-            fruit.gameObject.SetActive(false);
-            GetPool(fruit.type).Push(fruit);
-        }
 
-        m_ActiveFruit.Clear();
+        // Withdrawing a fruit takes it off its list, so the lists are emptied from the end.
+        for (int i = m_ActiveFruit.Count - 1; i >= 0; i--)
+            m_ActiveFruit[i].Withdraw();
+
+        for (int i = m_SettlingFruit.Count - 1; i >= 0; i--)
+            m_SettlingFruit[i].Withdraw();
     }
 
     void Update()
@@ -467,7 +468,7 @@ public class FruitSpawner : MonoBehaviour
         var pool = GetPool(fruitType);
         var fruit = pool.Count > 0 ? pool.Pop() : Instantiate(fruitType.prefab, transform).GetComponent<Fruit>();
         m_ActiveFruit.Add(fruit);
-        fruit.Launch(fruitType, spot + Vector3.up * height, speedFactor, m_Floor, OnFruitLanded, isBonus);
+        fruit.Launch(fruitType, spot + Vector3.up * height, speedFactor, m_Floor, OnFruitLanded, isBonus, OnFruitReleased);
         fruitSpawned?.Invoke(fruit);
         return fruit;
     }
@@ -481,7 +482,7 @@ public class FruitSpawner : MonoBehaviour
             m_LastLandingTime = m_RoundTime;
         }
 
-        GetPool(fruit.type).Push(fruit);
+        m_SettlingFruit.Add(fruit);
         if (caught)
             m_CaughtCount++;
         else
@@ -489,6 +490,14 @@ public class FruitSpawner : MonoBehaviour
 
         Debug.Log($"[FruitSpawner] {fruit.type.displayName} {(caught ? "caught" : "missed")} ({m_CaughtCount} caught, {m_MissedCount} missed)");
         fruitLanded?.Invoke(fruit, caught);
+    }
+
+    // Back to the pool only once the fruit is out of sight, so that it is never dropped again while it can be seen.
+    void OnFruitReleased(Fruit fruit)
+    {
+        m_ActiveFruit.Remove(fruit);
+        m_SettlingFruit.Remove(fruit);
+        GetPool(fruit.type).Push(fruit);
     }
 
     Stack<Fruit> GetPool(FruitType fruitType)

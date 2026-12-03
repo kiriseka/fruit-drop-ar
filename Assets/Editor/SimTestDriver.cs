@@ -720,7 +720,7 @@ public static partial class SimTestDriver
             {
                 // Rotten fruit is left alone, as a player would.
                 var nextToLand = NextToLand(spawner, follower, true);
-                foreach (var fruit in spawner.GetComponentsInChildren<Fruit>())
+                foreach (var fruit in spawner.activeFruit)
                 {
                     if (!seen.Add(fruit))
                         continue;
@@ -857,7 +857,7 @@ public static partial class SimTestDriver
         float waitStart = Time.time;
         while (falling == null && Time.time - waitStart < 6f)
         {
-            foreach (var fruit in spawner.GetComponentsInChildren<Fruit>())
+            foreach (var fruit in spawner.activeFruit)
             {
                 if (fruit.transform.position.y < follower.floorHeight + 2f)
                     falling = fruit;
@@ -1047,11 +1047,11 @@ public static partial class SimTestDriver
         yield return 0.5f;
         Log($"Looking down: {game.state} after {Time.time - roundStart - 0.5f:F1} s, {spawner.missedCount} missed, {spawner.caughtCount} caught, " +
             $"lives {score.lives}, score {score.score}, best {score.highScore}, spawning {spawner.isSpawning}, " +
-            $"fruit left {spawner.GetComponentsInChildren<Fruit>().Length}, hint \"{Hint()}\"");
+            $"fruit left {spawner.activeFruit.Count}, hint \"{Hint()}\"");
 
         // Nothing more is dropped after Game Over.
         yield return 3f;
-        Log($"3 s after Game Over: {game.state}, fruit left {spawner.GetComponentsInChildren<Fruit>().Length}, missed {spawner.missedCount}");
+        Log($"3 s after Game Over: {game.state}, fruit left {spawner.activeFruit.Count}, missed {spawner.missedCount}");
 
         game.StartRound();
         Log($"Start at Game Over: {game.state}");
@@ -1269,7 +1269,7 @@ public static partial class SimTestDriver
     {
         Fruit next = null;
         float nextSeconds = float.MaxValue;
-        foreach (var fruit in spawner.GetComponentsInChildren<Fruit>())
+        foreach (var fruit in spawner.activeFruit)
         {
             if (skipRotten && fruit.type.isHazard)
                 continue;
@@ -1850,7 +1850,7 @@ public static partial class SimTestDriver
         float wait = Time.time;
         while (falling == null && Time.time - wait < 6f)
         {
-            foreach (var fruit in spawner.GetComponentsInChildren<Fruit>())
+            foreach (var fruit in spawner.activeFruit)
             {
                 if (fruit.transform.position.y > follower.floorHeight + 1.2f)
                     falling = fruit;
@@ -1907,7 +1907,7 @@ public static partial class SimTestDriver
         game.RestartFromPause();
         yield return 0.1f;
         Log($"Restart from the pause (score was {scoreBefore}): {game.state}, {game.countdownRemaining:F2} s to go, score {score.score}, lives {score.lives}, " +
-            $"fruit falling {spawner.GetComponentsInChildren<Fruit>().Length}, spawning {spawner.isSpawning}, paused by the player {game.isPausedByPlayer}");
+            $"fruit falling {spawner.activeFruit.Count}, spawning {spawner.isSpawning}, paused by the player {game.isPausedByPlayer}");
 
         // 5. A pause during the countdown holds it.
         yield return 0.5f;
@@ -1971,7 +1971,7 @@ public static partial class SimTestDriver
         float wait = Time.time;
         while (falling == null && Time.time - wait < 6f)
         {
-            foreach (var fruit in spawner.GetComponentsInChildren<Fruit>())
+            foreach (var fruit in spawner.activeFruit)
             {
                 if (fruit.transform.position.y > follower.floorHeight + 1.2f)
                     falling = fruit;
@@ -2025,7 +2025,7 @@ public static partial class SimTestDriver
         FindButton("Restart Button Pause").onClick.Invoke();
         yield return 0.2f;
         Log($"Restart from the menu (lives were {score.lives}, score {scoreBefore}): {game.state}, score {score.score}, lives {score.lives}, menu shown {menu.isShowing}, " +
-            $"pause button shown {FindActive("Pause Button")}, fruit falling {spawner.GetComponentsInChildren<Fruit>().Length}");
+            $"pause button shown {FindActive("Pause Button")}, fruit falling {spawner.activeFruit.Count}");
     }
 
     /// <summary>
@@ -2320,7 +2320,7 @@ public static partial class SimTestDriver
         float start = Time.time;
         while (spawner.caughtCount < 3 && Time.time - start < 20f)
         {
-            foreach (var fruit in spawner.GetComponentsInChildren<Fruit>())
+            foreach (var fruit in spawner.activeFruit)
             {
                 var trail = fruit.GetComponentInChildren<ParticleSystem>();
                 int count = trail != null ? trail.particleCount : 0;
@@ -2425,7 +2425,7 @@ public static partial class SimTestDriver
                 if (candidate != null && candidate != target && Time.time - candidateSince >= reaction)
                     target = candidate;
 
-                if (target != null && !target.gameObject.activeInHierarchy)
+                if (target != null && !target.isFalling)
                     target = null;
 
                 if (target != null)
@@ -2666,7 +2666,7 @@ public static partial class SimTestDriver
             Fruit next = null;
             float nextSeconds = float.MaxValue;
             int falling = 0;
-            foreach (var fruit in spawner.GetComponentsInChildren<Fruit>())
+            foreach (var fruit in spawner.activeFruit)
             {
                 falling++;
                 float seconds = (fruit.transform.position.y - follower.floorHeight) / fruit.speed;

@@ -125,7 +125,7 @@ public class CatchEffects : MonoBehaviour
             if (isHazard)
                 Emit(m_Splash, Effect.Splash, rim, fruit.type.color, 16);
             else
-                Emit(m_Sparkle, Effect.Sparkle, rim, m_SparkleColor, 16);
+                Emit(m_Sparkle, Effect.Sparkle, rim, fruit.isPerfect ? Color.white : m_SparkleColor, fruit.isPerfect ? 34 : 16);
 
             StartBounce(basket);
         }

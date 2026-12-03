@@ -27,7 +27,12 @@ public class ScoreManager : MonoBehaviour
     [Tooltip("Highest combo multiplier.")]
     int m_MaxMultiplier = 5;
 
+    [SerializeField]
+    [Tooltip("Extra points for a perfect catch, before the multiplier.")]
+    int m_PerfectBonus = 5;
+
     int m_Score;
+    int m_PerfectCount;
     int m_Streak;
     int m_Lives;
     int m_HighScore;
@@ -60,6 +65,22 @@ public class ScoreManager : MonoBehaviour
     /// Good fruit caught this round. Fruit to avoid does not count.
     /// </summary>
     public int caughtCount => m_CaughtCount;
+
+    /// <summary>
+    /// Perfect catches this round.
+    /// </summary>
+    public int perfectCount => m_PerfectCount;
+
+    /// <summary>
+    /// True while <see cref="fruitScored"/> reports a perfect catch.
+    /// </summary>
+    public bool isPerfectCatch { get; private set; }
+
+    /// <summary>
+    /// Development switch: false scores perfect catches like any other, for scripted rounds whose score has to be
+    /// known beforehand.
+    /// </summary>
+    public bool perfectEnabled { get; set; } = true;
 
     /// <summary>
     /// Longest streak this round, golden apples' extra catches included.
@@ -105,6 +126,7 @@ public class ScoreManager : MonoBehaviour
         m_Streak = 0;
         m_Lives = m_StartingLives;
         m_CaughtCount = 0;
+        m_PerfectCount = 0;
         m_BestStreak = 0;
         m_HighScoreAtRoundStart = m_HighScore;
         changed?.Invoke();
@@ -112,14 +134,14 @@ public class ScoreManager : MonoBehaviour
 
     void OnFruitLanded(Fruit fruit, bool caught)
     {
-        Apply(fruit.type, caught, fruit.isBonus);
+        Apply(fruit.type, caught, fruit.isBonus, fruit.isPerfect);
     }
 
     /// <summary>
     /// Scores one fruit that was caught or reached the floor. Missing <paramref name="isBonus"/> fruit, as in a
-    /// Fruit Rush, costs neither a life nor the streak.
+    /// Fruit Rush, costs neither a life nor the streak. A perfect catch scores a few points more.
     /// </summary>
-    public void Apply(FruitType fruitType, bool caught, bool isBonus = false)
+    public void Apply(FruitType fruitType, bool caught, bool isBonus = false, bool isPerfect = false)
     {
         if (m_Lives <= 0)
             return;
@@ -128,6 +150,7 @@ public class ScoreManager : MonoBehaviour
             return;
 
         int scoreBefore = m_Score;
+        isPerfectCatch = isPerfect && perfectEnabled && caught && !fruitType.isHazard;
         if (fruitType.isHazard)
         {
             // Letting fruit to avoid fall is the right move, so it costs nothing.
@@ -140,7 +163,8 @@ public class ScoreManager : MonoBehaviour
         }
         else if (caught)
         {
-            m_Score += fruitType.points * multiplier;
+            m_Score += (fruitType.points + (isPerfectCatch ? m_PerfectBonus : 0)) * multiplier;
+            m_PerfectCount += isPerfectCatch ? 1 : 0;
             m_Streak += 1 + fruitType.streakBonus;
             m_CaughtCount++;
             m_BestStreak = Mathf.Max(m_BestStreak, m_Streak);

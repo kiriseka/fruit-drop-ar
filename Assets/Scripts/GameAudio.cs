@@ -59,8 +59,19 @@ public class GameAudio : MonoBehaviour
     [Tooltip("Seconds between the last miss and the Game Over jingle, so the jingle does not cover the thud.")]
     float m_GameOverDelay = 0.4f;
 
+    [SerializeField]
+    [Tooltip("Gives the streak, which the catch sound rises with. Found in the scene when left empty.")]
+    ScoreManager m_Score;
+
+    // Semitones above the plain catch sound for each catch on the way to the next multiplier: a pentatonic scale,
+    // which sounds right with any note before it.
+    static readonly int[] s_CatchNotes = { 0, 2, 4, 7, 9 };
+
     AudioSource m_Source;
     AudioSource[] m_CueSources;
+    AudioSource[] m_CatchSources;
+    int m_NextCatch;
+    int m_StreakBeforeCatch;
     int m_NextCue;
 
     /// <summary>
@@ -76,6 +87,18 @@ public class GameAudio : MonoBehaviour
         m_Source = gameObject.AddComponent<AudioSource>();
         m_Source.playOnAwake = false;
         m_Source.spatialBlend = 0f;
+
+        if (m_Score == null)
+            m_Score = FindAnyObjectByType<ScoreManager>();
+
+        // Their own sources, because the pitch belongs to the source and quick catches overlap.
+        m_CatchSources = new AudioSource[3];
+        for (int i = 0; i < m_CatchSources.Length; i++)
+        {
+            m_CatchSources[i] = gameObject.AddComponent<AudioSource>();
+            m_CatchSources[i].playOnAwake = false;
+            m_CatchSources[i].spatialBlend = 0f;
+        }
 
         m_CueSources = new AudioSource[Mathf.Max(1, m_CueVoices)];
         for (int i = 0; i < m_CueSources.Length; i++)
@@ -139,10 +162,48 @@ public class GameAudio : MonoBehaviour
     {
         bool isHazard = fruit.type.isHazard;
         bool isSpecial = fruit.type.streakBonus > 0 && m_GoldenClip != null;
-        if (caught)
-            Play(isHazard ? m_HazardClip : isSpecial ? m_GoldenClip : m_CatchClip);
+        if (caught && !isHazard && !isSpecial)
+            PlayCatch();
+        else if (caught)
+            Play(isHazard ? m_HazardClip : m_GoldenClip);
         else if (!isHazard && !fruit.isBonus)
             Play(m_MissClip);
+    }
+
+    /// <summary>
+    /// Pitch of the last catch sound: 1 for the first catch of a streak, higher as the streak grows.
+    /// </summary>
+    public float lastCatchPitch { get; private set; } = 1f;
+
+    /// <summary>
+    /// Pitch of the catch sound after <paramref name="streak"/> catches in a row: up a scale on the way to the next
+    /// multiplier, and each multiplier starts the scale a semitone higher.
+    /// </summary>
+    public static float CatchPitch(int streak)
+    {
+        streak = Mathf.Clamp(streak, 0, 24);
+        int semitones = s_CatchNotes[streak % s_CatchNotes.Length] + streak / s_CatchNotes.Length;
+        return Mathf.Pow(2f, semitones / 12f);
+    }
+
+    // The streak may already include this catch, depending on which listener hears of it first, so the sound goes by
+    // the one counted at the last change of the score.
+    void PlayCatch()
+    {
+        if (m_CatchClip == null)
+            return;
+
+        var source = m_CatchSources[m_NextCatch];
+        m_NextCatch = (m_NextCatch + 1) % m_CatchSources.Length;
+        lastCatchPitch = CatchPitch(m_StreakBeforeCatch);
+        source.pitch = lastCatchPitch;
+        source.PlayOneShot(m_CatchClip, m_Volume);
+        played?.Invoke(m_CatchClip);
+    }
+
+    void LateUpdate()
+    {
+        m_StreakBeforeCatch = m_Score != null ? m_Score.streak : 0;
     }
 
     void OnStateChanged(GameStateManager.GameState state)

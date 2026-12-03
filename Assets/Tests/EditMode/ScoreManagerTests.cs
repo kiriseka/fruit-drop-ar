@@ -91,6 +91,34 @@ public class ScoreManagerTests
     }
 
     [Test]
+    public void APerfectCatch_AddsFivePointsBeforeTheMultiplier()
+    {
+        m_Score.Apply(m_Red, true, isPerfect: true);
+        Assert.AreEqual(15, m_Score.score);
+        Assert.IsTrue(m_Score.isPerfectCatch);
+        Catch(m_Red, 4);
+        Assert.IsFalse(m_Score.isPerfectCatch);
+
+        // The sixth in a row scores x2.
+        m_Score.Apply(m_Red, true, isPerfect: true);
+        Assert.AreEqual(15 + 4 * 10 + 2 * 15, m_Score.score);
+        Assert.AreEqual(2, m_Score.perfectCount);
+        m_Score.Apply(m_Rotten, true, isPerfect: true);
+        Assert.AreEqual(2, m_Score.perfectCount, "there is no perfect way to catch rotten fruit");
+        m_Score.ResetRound();
+        Assert.AreEqual(0, m_Score.perfectCount);
+    }
+
+    [Test]
+    public void TheCatchSound_RisesThroughAScale_AndAgainWithEachMultiplier()
+    {
+        Assert.AreEqual(1f, GameAudio.CatchPitch(0), 0.0001f);
+        Assert.AreEqual(Mathf.Pow(2f, 9f / 12f), GameAudio.CatchPitch(4), 0.0001f);
+        Assert.AreEqual(Mathf.Pow(2f, 1f / 12f), GameAudio.CatchPitch(5), 0.0001f);
+        Assert.AreEqual(GameAudio.CatchPitch(24), GameAudio.CatchPitch(500), 0.0001f, "it stops rising");
+    }
+
+    [Test]
     public void AMissInAFruitRush_CostsNothing()
     {
         Catch(m_Red, 6);

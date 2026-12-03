@@ -615,6 +615,7 @@ GameObject:
   - component: {fileID: 437348685}
   - component: {fileID: 437348686}
   - component: {fileID: 437348687}
+  - component: {fileID: 437348688}
   m_Layer: 0
   m_Name: Game
   m_TagString: Untagged
@@ -708,6 +709,7 @@ MonoBehaviour:
   m_StartingLives: 3
   m_CatchesPerMultiplierStep: 5
   m_MaxMultiplier: 5
+  m_PerfectBonus: 5
 --- !u!114 &437348686
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -732,6 +734,7 @@ MonoBehaviour:
   m_CueVolume: 0.5
   m_CueVoices: 4
   m_GameOverDelay: 0.4
+  m_Score: {fileID: 0}
 --- !u!114 &437348687
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -753,6 +756,22 @@ MonoBehaviour:
   m_BounceAmount: 0.15
   m_BounceSeconds: 0.25
   m_VibrationMilliseconds: 40
+--- !u!114 &437348688
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 437348681}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ea661459e1b5484db4735e6fa7e2362, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FruitDropAR::FloorSplats
+  m_Spawner: {fileID: 0}
+  m_Material: {fileID: 2100000, guid: 50f8a740d67a59d4ebb6adde75e50106, type: 2}
+  m_Size: 0.3
+  m_Seconds: 2.2
 --- !u!1 &494189873
 GameObject:
   m_ObjectHideFlags: 0
@@ -1992,6 +2011,7 @@ GameObject:
   - component: {fileID: 1266816054}
   - component: {fileID: 1266816055}
   - component: {fileID: 1266816056}
+  - component: {fileID: 1266816057}
   m_Layer: 0
   m_Name: Safe Area
   m_TagString: Untagged
@@ -2117,6 +2137,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: FruitDropAR::ScorePopups
   m_Score: {fileID: 437348685}
   m_Floor: {fileID: 331264294}
+  m_Spawner: {fileID: 0}
   m_LossColor: {r: 0.9, g: 0.22, b: 0.21, a: 1}
   m_Lifetime: 0.9
   m_Rise: 140
@@ -2153,6 +2174,24 @@ MonoBehaviour:
   m_Size: 150
   m_SideInset: 100
   m_TopAndBottomInset: {x: 420, y: 180}
+--- !u!114 &1266816057
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1266816048}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 58453c6227bcfdd4593dbcf9626256df, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FruitDropAR::ScreenGlow
+  m_Score: {fileID: 0}
+  m_Game: {fileID: 0}
+  m_Spawner: {fileID: 0}
+  m_FlashAlpha: 0.75
+  m_FlashSeconds: 0.6
+  m_LastLifeAlpha: 0.3
 --- !u!1 &1323550131
 GameObject:
   m_ObjectHideFlags: 0

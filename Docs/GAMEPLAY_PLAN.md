@@ -6,7 +6,7 @@ This file is the single source of truth for the gameplay phase. Any session that
 
 - **Frozen version:** v0.3.1 on `main` (V0.3 game plus the iOS build settings). Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
 - **Work branch:** `gameplay`.
-- **Next step:** V2.0 step 3.
+- **Next step:** V2.0 step 4.
 - **Goal of the current run** (agreed with the user, 2026-12-03): turn 1.0 from a prototype into a finished Endless game: satisfying pacing and catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only. It ends in the full `v2.0` release and the merge into `main`, as the user chose; the release notes must say it was not tested on a phone.
 - **Not in this run:** levels (the user wants them once the gameplay is satisfying), missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
 - **Released before:** Fruit Drop AR 1.0 (`v1.0`) is on `main`.
@@ -486,12 +486,18 @@ Existing scripted rounds keep their hand-worked totals (205 and 90): the sim dri
     | V2.0 pacing | 78, 81, 91, 103, 114 s | **91 s** (target 75–120) | 3700–6165 |
 
   - **Sim:** `curve` matches the new table; `pointer` points within 1° of the expected direction in four poses; `rush` ran 45.00–51.00 s with 14 drops as worked by hand, none rotten, 9 misses without losing a life, next drop 2.51 s after. `long-round`: 4 good fruit missed in three minutes (was about 14), rush switched off there. `score-round` 205, `feedback` and `hud-feedback` unchanged. EditMode 49 passed, PlayMode 1 passed.
-- [ ] 3. **Catch feel:**
+- [x] 3. **Catch feel:**
   - caught fruit drops into the basket and shrinks away; the score still counts at the rim
   - "Perfect!" within 5 cm of the centre: +5 points before the multiplier, brighter burst
   - catch pop rises in pitch with the streak
   - splat for a miss; red screen edge on a lost life, soft pulse on the last one
   - rotten rings get a cross as well as red, for colour-blind players
+  - **Done.**
+    - `Fruit` reports a catch at the rim as before, then drops into the middle of the basket for 0.2 s and shrinks; only then does it go back to the pool. `FruitSpawner.activeFruit` holds falling fruit only, and the sim driver reads that.
+    - `CatchDetector` gives the distance from the centre; `ScoreManager.perfectCount` and `isPerfectCatch` are new, with "Perfect!" over the points and a larger white burst.
+    - `GameAudio.CatchPitch`: a pentatonic scale over the five catches to the next multiplier, starting a semitone higher with each multiplier, capped after 24.
+    - `FloorSplats.cs` (six reused squares, 2.2 s) and `ScreenGlow.cs` (red flash, pulse on the last life, gold in a Fruit Rush). `Assets/Editor/FloorArtGenerator.cs` (menu **Generate Floor Art**) draws the splat and the crossed-out ring.
+  - **Sim `catch-feel`:** perfect, perfect, 9 cm off, missed, perfect: 55 points and 3 perfect as worked by hand; pitches 1.000, 1.122, 1.260, then 1.000 after the miss; one splat, edge flash 0.68 just after the miss and 0 after 0.8 s; on the last life the edge pulses between 0.00 and 0.28. `drop`, `marker`, `feedback`, `flow` and `score-round` (205) unchanged. EditMode 51 passed.
 - [ ] 4. **Power-ups** (`FruitType` gains a power-up field; new `PowerUpManager`):
   - Magnet 6 s: fruit landing within 0.45 m of the basket curves into it, rotten fruit does not
   - Slow time 6 s: fruit and pace at half speed, never through `Time.timeScale`

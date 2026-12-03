@@ -3,8 +3,9 @@ using UnityEngine;
 
 /// <summary>
 /// A fruit falling from the rooftop. It drops straight down at a steady speed, counts as caught if it passes
-/// down through the basket rim, and as missed when it reaches the floor. Either way it hides itself and reports
-/// back to whoever launched it, which can reuse it for the next drop.
+/// down through the basket rim, and as missed when it reaches the floor. Either way it reports back at once to
+/// whoever launched it. A missed fruit hides itself; a caught one first drops into the basket. After that it is
+/// released for the next drop.
 /// </summary>
 public class Fruit : MonoBehaviour
 {
@@ -12,12 +13,32 @@ public class Fruit : MonoBehaviour
     [Tooltip("Degrees per second the fruit turns while it falls.")]
     float m_SpinSpeed = 90f;
 
+    [SerializeField]
+    [Tooltip("Seconds a caught fruit takes to drop into the basket and shrink away among the fruit there.")]
+    float m_SettleSeconds = 0.2f;
+
     FruitType m_Type;
     FloorBasketFollower m_Floor;
     CatchDetector m_Catcher;
     float m_SpeedFactor;
     float m_StartHeight;
     bool m_IsBonus;
+    bool m_IsFalling;
+    bool m_IsPerfect;
+    float m_SettleAge;
+    Vector3 m_SettleFrom;
+    Vector3 m_FullScale;
+    Action<Fruit> m_Released;
+
+    /// <summary>
+    /// True from launch until the fruit is caught or reaches the floor. A caught fruit stays visible a moment longer.
+    /// </summary>
+    public bool isFalling => m_IsFalling;
+
+    /// <summary>
+    /// True when the fruit was caught close to the middle of the basket.
+    /// </summary>
+    public bool isPerfect => m_IsPerfect;
     Action<Fruit, bool> m_Landed;
 
     /// <summary>
@@ -81,25 +102,40 @@ public class Fruit : MonoBehaviour
     /// </summary>
     public bool isPaused { get; set; }
 
+    void Awake()
+    {
+        m_FullScale = transform.localScale;
+    }
+
     /// <summary>
     /// Starts a fall from <paramref name="position"/>. <paramref name="landed"/> is called once, with true for a catch
-    /// and false for a miss.
+    /// and false for a miss. <paramref name="released"/> is called when the fruit has hidden itself and can be used again.
     /// </summary>
-    public void Launch(FruitType fruitType, Vector3 position, float speedFactor, FloorBasketFollower floor, Action<Fruit, bool> landed, bool isBonus = false)
+    public void Launch(FruitType fruitType, Vector3 position, float speedFactor, FloorBasketFollower floor, Action<Fruit, bool> landed, bool isBonus = false, Action<Fruit> released = null)
     {
         m_Type = fruitType;
         m_SpeedFactor = speedFactor;
         m_Floor = floor;
         m_Landed = landed;
         m_IsBonus = isBonus;
+        m_Released = released;
+        m_IsFalling = true;
+        m_IsPerfect = false;
         m_StartHeight = floor != null ? position.y - floor.floorHeight : 0f;
         isPaused = false;
         transform.SetPositionAndRotation(position, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
         gameObject.SetActive(true);
+        transform.localScale = m_FullScale;
     }
 
     void Update()
     {
+        if (!m_IsFalling)
+        {
+            Settle();
+            return;
+        }
+
         if (isPaused || m_Type == null || m_Floor == null)
             return;
 
@@ -112,17 +148,63 @@ public class Fruit : MonoBehaviour
         if (m_Catcher == null && m_Floor.basket != null)
             m_Catcher = m_Floor.basket.GetComponent<CatchDetector>();
 
-        if (m_Catcher != null && m_Floor.isBasketVisible && m_Catcher.IsCatch(from, to))
+        if (m_Catcher != null && m_Floor.isBasketVisible && m_Catcher.IsCatch(from, to, out float distance))
+        {
+            m_IsPerfect = !m_Type.isHazard && distance <= m_Catcher.perfectRadius;
             Land(true);
+        }
         else if (to.y - m_Type.radius <= m_Floor.floorHeight)
+        {
             Land(false);
+        }
     }
 
     void Land(bool caught)
     {
-        gameObject.SetActive(false);
+        m_IsFalling = false;
+        m_SettleAge = 0f;
+        m_SettleFrom = transform.position;
+        if (!caught)
+            gameObject.SetActive(false);
+
         var landed = m_Landed;
         m_Landed = null;
         landed?.Invoke(this, caught);
+        if (!caught)
+            Release();
+    }
+
+    // The score has counted already; this is only for the eye. The fruit goes to the middle of the basket,
+    // wherever the basket has moved to meanwhile, and shrinks so that it does not poke through the fruit there.
+    void Settle()
+    {
+        m_SettleAge += Time.deltaTime;
+        float t = Mathf.Clamp01(m_SettleAge / Mathf.Max(0.01f, m_SettleSeconds));
+        var target = m_Catcher != null ? m_Catcher.transform.position + Vector3.up * 0.03f : m_SettleFrom;
+        transform.position = Vector3.Lerp(m_SettleFrom, target, t);
+        transform.localScale = m_FullScale * Mathf.Lerp(1f, 0.35f, t * t);
+        if (t >= 1f)
+        {
+            gameObject.SetActive(false);
+            Release();
+        }
+    }
+
+    /// <summary>
+    /// Takes the fruit away at once, whatever it is doing, without counting it as caught or missed.
+    /// </summary>
+    public void Withdraw()
+    {
+        m_IsFalling = false;
+        m_Landed = null;
+        gameObject.SetActive(false);
+        Release();
+    }
+
+    void Release()
+    {
+        var released = m_Released;
+        m_Released = null;
+        released?.Invoke(this);
     }
 }

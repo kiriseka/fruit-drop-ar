@@ -23,6 +23,10 @@ public static class SceneSetup
 
         var safeArea = Find("Safe Area");
         Ensure<FruitPointer>(safeArea);
+        Ensure<ScreenGlow>(safeArea);
+
+        var splats = Ensure<FloorSplats>(Find("Game"));
+        SetReference(splats, "m_Material", AssetDatabase.LoadAssetAtPath<Material>(FloorArtGenerator.splatMaterialPath));
 
         EditorSceneManager.SaveScene(scene);
         Debug.Log("[SceneSetup] Scene is up to date");
@@ -37,6 +41,17 @@ public static class SceneSetup
         }
 
         throw new InvalidOperationException($"No object called {name} in the scene");
+    }
+
+    static void SetReference(Component component, string property, UnityEngine.Object value)
+    {
+        if (value == null)
+            throw new InvalidOperationException($"Nothing to put in {component.GetType().Name}.{property}");
+
+        var serialized = new SerializedObject(component);
+        serialized.FindProperty(property).objectReferenceValue = value;
+        if (serialized.ApplyModifiedPropertiesWithoutUndo())
+            EditorSceneManager.MarkSceneDirty(component.gameObject.scene);
     }
 
     static T Ensure<T>(GameObject target) where T : Component

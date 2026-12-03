@@ -107,6 +107,8 @@ public class ScorePopups : MonoBehaviour
         string text;
         if (fruitType.isHazard)
             text = points < 0 ? $"-{-points}" : "Rotten!";
+        else if (m_Score.isPerfectCatch)
+            text = $"<size=55%>Perfect!</size>\n+{points}";
         else
             text = $"+{points}";
 
@@ -162,7 +164,7 @@ public class ScorePopups : MonoBehaviour
         }
 
         var text = UiBuilder.NewText("Score Popup", transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), "", 84f, UiBuilder.lemon, TextAlignmentOptions.Center);
-        text.rectTransform.sizeDelta = new Vector2(400f, 130f);
+        text.rectTransform.sizeDelta = new Vector2(460f, 210f);
         text.outlineWidth = 0.2f;
         text.outlineColor = UiBuilder.forest;
         var created = new Popup { text = text, lifetime = m_Lifetime, rise = m_Rise };
