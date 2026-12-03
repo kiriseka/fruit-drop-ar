@@ -293,6 +293,7 @@ GameObject:
   - component: {fileID: 437348688}
   - component: {fileID: 437348690}
   - component: {fileID: 437348689}
+  - component: {fileID: 437348691}
   m_Layer: 0
   m_Name: Game
   m_TagString: Untagged
@@ -405,11 +406,21 @@ MonoBehaviour:
   m_MissClip: {fileID: 8300000, guid: 228603e185eced94696d0d3715e9935b, type: 3}
   m_HazardClip: {fileID: 8300000, guid: 97034c23794e3c849872f4983cd65cea, type: 3}
   m_GameOverClip: {fileID: 8300000, guid: 3e68d03ea65a0bd4fa1875a723fffc8c, type: 3}
+  m_TapClip: {fileID: 8300000, guid: f936f0666621a384aadb6455d7d2e4a2, type: 3}
+  m_CountBeepClip: {fileID: 8300000, guid: 01d1f766da28ae54a8edca277916a741, type: 3}
+  m_CountGoClip: {fileID: 8300000, guid: 93fbd7e642f0f7e4aa14e3087053f30a, type: 3}
+  m_ComboUpClip: {fileID: 8300000, guid: 49b194083f137064ab0707e01ef0c81f, type: 3}
+  m_PerfectClip: {fileID: 8300000, guid: 5f4605cd53661a24f977620084634f8b, type: 3}
+  m_PowerUpClip: {fileID: 8300000, guid: 3c7ae025ae11eec42a54901bcca121a8, type: 3}
+  m_PowerUpEndClip: {fileID: 8300000, guid: cb0ba30c17b45d543b38f3342e3b46df, type: 3}
+  m_ShieldClip: {fileID: 8300000, guid: 168b0e6d53498ab42b20eac541801bef, type: 3}
+  m_RushClip: {fileID: 8300000, guid: a20ba83fd0111f648b152aa758c696b2, type: 3}
   m_Volume: 1
   m_CueVolume: 0.5
   m_CueVoices: 4
   m_GameOverDelay: 0.4
   m_Score: {fileID: 0}
+  m_PowerUps: {fileID: 0}
 --- !u!114 &437348687
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -493,6 +504,27 @@ MonoBehaviour:
   m_SlowSeconds: 6
   m_SlowFactor: 0.5
   m_DoubleSeconds: 8
+--- !u!114 &437348691
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 437348681}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec58da72f481fff479e1f9b06169bfd3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FruitDropAR::GameMusic
+  m_Game: {fileID: 0}
+  m_PowerUps: {fileID: 0}
+  m_CalmClip: {fileID: 8300000, guid: fb224ec0b1b0a5f428bb1a1582a1288c, type: 3}
+  m_BeatClip: {fileID: 8300000, guid: 0b2a90d3ed4c39f40adc998ac4b1449a, type: 3}
+  m_CalmVolume: 0.4
+  m_BeatVolume: 0.4
+  m_QuietShare: 0.4
+  m_SlowPitch: 0.85
+  m_FadeSeconds: 0.8
 --- !u!1 &702413256
 GameObject:
   m_ObjectHideFlags: 0

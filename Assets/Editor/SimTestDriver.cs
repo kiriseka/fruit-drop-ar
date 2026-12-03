@@ -1432,7 +1432,7 @@ public static partial class SimTestDriver
         {
             if (clip.name == "SpawnCue")
                 cues++;
-            else
+            else if (clip.name != "ButtonTap" && !clip.name.StartsWith("Count"))
                 sounds.Add(clip.name);
         }
 

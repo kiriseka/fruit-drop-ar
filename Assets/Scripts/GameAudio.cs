@@ -3,7 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// Plays the game's sounds: a cue where each fruit appears, a pop for a catch, a thud for a miss, a buzz for
-/// catching fruit to avoid, and a jingle at Game Over. It only listens to the spawner and the game flow.
+/// catching fruit to avoid, a jingle at Game Over, and short sounds for buttons, the countdown, combos, power-ups and a
+/// Fruit Rush. It only listens to the rest of the game. The music is in <see cref="GameMusic"/>.
 /// The cue for a new fruit is placed in the room where the fruit appears, so with headphones the player can hear
 /// which side it is on before seeing it. The other sounds are about the round, not a place, and are not placed.
 /// </summary>
@@ -42,6 +43,42 @@ public class GameAudio : MonoBehaviour
     AudioClip m_GameOverClip;
 
     [SerializeField]
+    [Tooltip("Played for every button.")]
+    AudioClip m_TapClip;
+
+    [SerializeField]
+    [Tooltip("Played for each number of the countdown.")]
+    AudioClip m_CountBeepClip;
+
+    [SerializeField]
+    [Tooltip("Played when the countdown is over.")]
+    AudioClip m_CountGoClip;
+
+    [SerializeField]
+    [Tooltip("Played when the multiplier goes up.")]
+    AudioClip m_ComboUpClip;
+
+    [SerializeField]
+    [Tooltip("Played over the catch sound for a perfect catch.")]
+    AudioClip m_PerfectClip;
+
+    [SerializeField]
+    [Tooltip("Played when a power-up is caught.")]
+    AudioClip m_PowerUpClip;
+
+    [SerializeField]
+    [Tooltip("Played when a power-up has run out.")]
+    AudioClip m_PowerUpEndClip;
+
+    [SerializeField]
+    [Tooltip("Played when the shield blocks a mistake.")]
+    AudioClip m_ShieldClip;
+
+    [SerializeField]
+    [Tooltip("Played when a Fruit Rush starts.")]
+    AudioClip m_RushClip;
+
+    [SerializeField]
     [Range(0f, 1f)]
     [Tooltip("Loudness of the catch, miss, buzz and Game Over sounds.")]
     float m_Volume = 1f;
@@ -63,6 +100,10 @@ public class GameAudio : MonoBehaviour
     [Tooltip("Gives the streak, which the catch sound rises with. Found in the scene when left empty.")]
     ScoreManager m_Score;
 
+    [SerializeField]
+    [Tooltip("Reports power-ups. Found in the scene when left empty.")]
+    PowerUpManager m_PowerUps;
+
     // Semitones above the plain catch sound for each catch on the way to the next multiplier: a pentatonic scale,
     // which sounds right with any note before it.
     static readonly int[] s_CatchNotes = { 0, 2, 4, 7, 9 };
@@ -73,6 +114,8 @@ public class GameAudio : MonoBehaviour
     int m_NextCatch;
     int m_StreakBeforeCatch;
     int m_NextCue;
+    int m_LastMultiplier = 1;
+    int m_LastCount;
 
     /// <summary>
     /// Called with the clip each time a sound starts.
@@ -90,6 +133,9 @@ public class GameAudio : MonoBehaviour
 
         if (m_Score == null)
             m_Score = FindAnyObjectByType<ScoreManager>();
+
+        if (m_PowerUps == null)
+            m_PowerUps = FindAnyObjectByType<PowerUpManager>();
 
         // Their own sources, because the pitch belongs to the source and quick catches overlap.
         m_CatchSources = new AudioSource[3];
@@ -124,10 +170,26 @@ public class GameAudio : MonoBehaviour
         {
             m_Spawner.fruitSpawned += OnFruitSpawned;
             m_Spawner.fruitLanded += OnFruitLanded;
+            m_Spawner.rushChanged += OnRushChanged;
         }
 
         if (m_Game != null)
             m_Game.stateChanged += OnStateChanged;
+
+        if (m_Score != null)
+        {
+            m_Score.changed += OnScoreChanged;
+            m_Score.fruitScored += OnFruitScored;
+            m_Score.shieldUsed += OnShieldUsed;
+        }
+
+        if (m_PowerUps != null)
+        {
+            m_PowerUps.activated += OnPowerUp;
+            m_PowerUps.ended += OnPowerUpEnded;
+        }
+
+        UiButton.tapped += OnTapped;
     }
 
     void OnDisable()
@@ -136,10 +198,26 @@ public class GameAudio : MonoBehaviour
         {
             m_Spawner.fruitSpawned -= OnFruitSpawned;
             m_Spawner.fruitLanded -= OnFruitLanded;
+            m_Spawner.rushChanged -= OnRushChanged;
         }
 
         if (m_Game != null)
             m_Game.stateChanged -= OnStateChanged;
+
+        if (m_Score != null)
+        {
+            m_Score.changed -= OnScoreChanged;
+            m_Score.fruitScored -= OnFruitScored;
+            m_Score.shieldUsed -= OnShieldUsed;
+        }
+
+        if (m_PowerUps != null)
+        {
+            m_PowerUps.activated -= OnPowerUp;
+            m_PowerUps.ended -= OnPowerUpEnded;
+        }
+
+        UiButton.tapped -= OnTapped;
 
         CancelInvoke();
     }
@@ -160,13 +238,9 @@ public class GameAudio : MonoBehaviour
 
     void OnFruitLanded(Fruit fruit, bool caught)
     {
+        // A power-up has its own sound when it starts to work.
         if (fruit.type.isPowerUp)
-        {
-            if (caught)
-                Play(m_GoldenClip);
-
             return;
-        }
 
         bool isHazard = fruit.type.isHazard;
         bool isSpecial = fruit.type.streakBonus > 0 && m_GoldenClip != null;
@@ -209,6 +283,49 @@ public class GameAudio : MonoBehaviour
         played?.Invoke(m_CatchClip);
     }
 
+    void OnTapped() => Play(m_TapClip);
+
+    void OnShieldUsed() => Play(m_ShieldClip);
+
+    void OnPowerUp(FruitType type) => Play(m_PowerUpClip);
+
+    void OnRushChanged(bool on)
+    {
+        if (on)
+            Play(m_RushClip);
+    }
+
+    void OnPowerUpEnded(PowerUpType powerUp)
+    {
+        // Not for those that the end of the round cut off.
+        if (m_Game.state == GameStateManager.GameState.Playing)
+            Play(m_PowerUpEndClip);
+    }
+
+    void OnFruitScored(FruitType type, int points)
+    {
+        if (m_Score.isPerfectCatch)
+            Play(m_PerfectClip);
+    }
+
+    void OnScoreChanged()
+    {
+        if (m_Score.multiplier > m_LastMultiplier)
+            Play(m_ComboUpClip);
+
+        m_LastMultiplier = m_Score.multiplier;
+    }
+
+    void Update()
+    {
+        // The countdown has no event for each number. It also stands still at times, which makes no sound.
+        int count = m_Game != null ? Mathf.CeilToInt(m_Game.countdownRemaining) : 0;
+        if (count != m_LastCount && count > 0)
+            Play(m_CountBeepClip);
+
+        m_LastCount = count;
+    }
+
     void LateUpdate()
     {
         m_StreakBeforeCatch = m_Score != null ? m_Score.streak : 0;
@@ -218,6 +335,8 @@ public class GameAudio : MonoBehaviour
     {
         if (state == GameStateManager.GameState.GameOver)
             Invoke(nameof(PlayGameOver), m_GameOverDelay);
+        else if (state == GameStateManager.GameState.Playing)
+            Play(m_CountGoClip);
     }
 
     void PlayGameOver()

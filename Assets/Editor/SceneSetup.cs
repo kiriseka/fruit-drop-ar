@@ -54,6 +54,20 @@ public static class SceneSetup
         Ensure<ProblemScreen>(safeArea);
         SetReference(safeArea.GetComponent<HowToPlayPanel>(), "m_BasketPicture", AssetDatabase.LoadAssetAtPath<Sprite>($"{PictureRenderer.folder}/Basket.png"));
 
+        var audio = Find("Game").GetComponent<GameAudio>();
+        SetReference(audio, "m_TapClip", LoadSound("ButtonTap"));
+        SetReference(audio, "m_CountBeepClip", LoadSound("CountBeep"));
+        SetReference(audio, "m_CountGoClip", LoadSound("CountGo"));
+        SetReference(audio, "m_ComboUpClip", LoadSound("ComboUp"));
+        SetReference(audio, "m_PerfectClip", LoadSound("Perfect"));
+        SetReference(audio, "m_PowerUpClip", LoadSound("PowerUp"));
+        SetReference(audio, "m_PowerUpEndClip", LoadSound("PowerUpEnd"));
+        SetReference(audio, "m_ShieldClip", LoadSound("ShieldBlock"));
+        SetReference(audio, "m_RushClip", LoadSound("RushStart"));
+        var music = Ensure<GameMusic>(Find("Game"));
+        SetReference(music, "m_CalmClip", LoadSound("MusicCalm"));
+        SetReference(music, "m_BeatClip", LoadSound("MusicBeat"));
+
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Debug.Log("[SceneSetup] Scene is up to date");
@@ -68,6 +82,11 @@ public static class SceneSetup
         }
 
         throw new InvalidOperationException($"No object called {name} in the scene");
+    }
+
+    static AudioClip LoadSound(string name)
+    {
+        return AssetDatabase.LoadAssetAtPath<AudioClip>($"{SoundGenerator.folder}/{name}.wav");
     }
 
     static void Remove(string name)

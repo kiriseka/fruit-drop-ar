@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 /// </summary>
 public static partial class SimTestDriver
 {
-    const string k_NewScenarios = "pointer,rush,catch-feel,power-ups,home-flow,settings,problem-screens";
+    const string k_NewScenarios = "pointer,rush,catch-feel,power-ups,home-flow,settings,problem-screens,audio";
 
     // Played on a Game view the size of the Realme 7.
     static readonly string[] k_PortraitScenarios = { "portrait", "screens", "human-round", "pointer", "rush", "catch-feel", "power-ups", "home-flow", "settings", "problem-screens" };
@@ -32,6 +32,7 @@ public static partial class SimTestDriver
             "home-flow" => HomeFlow(),
             "settings" => SettingsScreen(),
             "problem-screens" => ProblemScreens(),
+            "audio" => Audio(),
             _ => null,
         };
     }
@@ -769,5 +770,90 @@ public static partial class SimTestDriver
         screen.simulated = ProblemScreen.Problem.None;
         yield return 0.3f;
         Log($"Solved: {screen.shown}, a tap on Settings reaches it {CanTap(FindButton("Settings Button"))}: {Check(screen.shown == ProblemScreen.Problem.None && CanTap(FindButton("Settings Button")))}");
+    }
+
+    /// <summary>
+    /// V2.0 step 7: the music's layers on the home screen, in a round, in a pause and switched off, and the right
+    /// sound for each thing that happens. What it sounds like is for ears; this checks that it plays when it should.
+    /// </summary>
+    static IEnumerator<float> Audio()
+    {
+        var follower = Object.FindAnyObjectByType<FloorBasketFollower>();
+        var game = Object.FindAnyObjectByType<GameStateManager>();
+        var spawner = Object.FindAnyObjectByType<FruitSpawner>();
+        var audio = Object.FindAnyObjectByType<GameAudio>();
+        var music = Object.FindAnyObjectByType<GameMusic>();
+        var powerUps = Object.FindAnyObjectByType<PowerUpManager>();
+        bool musicWasOn = GameSettings.musicOn;
+        GameSettings.musicOn = GameSettings.soundOn = true;
+        var heard = new List<string>();
+        audio.played += clip => heard.Add(clip.name);
+        string Take()
+        {
+            string all = string.Join(", ", heard.FindAll(name => name != "SpawnCue"));
+            heard.Clear();
+            return all;
+        }
+
+        yield return 2f;
+        Log($"Home: running {music.isRunning}, calm {music.calmVolume:F2}, beat {music.beatVolume:F2}, apart {music.drift} samples: {Check(music.isRunning && music.calmVolume > 0.39f && music.beatVolume == 0f && music.drift == 0)}");
+        Tap("Settings Button");
+        yield return 0.4f;
+        Tap("Settings Done Button");
+        yield return 0.1f;
+        string got = Take();
+        Log($"Two buttons: {got}: {Check(got == "ButtonTap, ButtonTap")}");
+        var start = ScanAndStart(follower, game);
+        while (start.MoveNext())
+            yield return start.Current;
+
+        yield return 0.2f;
+        got = Take();
+        Log($"Countdown: {got}: {Check(got.EndsWith("CountBeep, CountBeep, CountBeep, CountGo"))}");
+        yield return 1f;
+        Log($"Round: calm {music.calmVolume:F2}, beat {music.beatVolume:F2}, apart {music.drift} samples: {Check(music.beatVolume > 0.39f && music.drift == 0)}");
+
+        // Five catches, the last of which raises the multiplier; a shield, which blocks a miss; then slow time to its end.
+        var types = new List<FruitType>(Repeat("RedApple", 5)) { LoadPowerUp(PowerUpType.Shield), LoadType("RedApple"), LoadPowerUp(PowerUpType.SlowTime) };
+        var play = PlayAimed(types.ToArray(), new[] { 0f, 0f, 0f, 0f, 0f, 0f, float.NaN, 0f }, follower, spawner, game, (i, fruit, caught) => { });
+        heard.Clear();
+        while (play.MoveNext())
+            yield return play.Current;
+
+        spawner.StopSpawning();
+        spawner.StartSpawning();
+        SetField(spawner, "m_TimeUntilSpawn", 30f);
+        yield return 1f;
+        got = Take();
+        const string expected = "CatchPop, CatchPop, CatchPop, CatchPop, CatchPop, ComboUp, PowerUp, ShieldBlock, MissThud, PowerUp";
+        var sorted = new List<string>(got.Split(", "));
+        var wanted = new List<string>(expected.Split(", "));
+        sorted.Sort();
+        wanted.Sort();
+        Log($"Catches and power-ups: {got}: {Check(string.Join(",", sorted) == string.Join(",", wanted))}");
+        while (powerUps.IsActive(PowerUpType.SlowTime))
+            yield return 0f;
+
+        yield return 0.2f;
+        got = Take();
+        Log($"Slow time over: {got}: {Check(got == "PowerUpEnd")}");
+
+        SetField(spawner, "m_RoundTime", 44.9f);
+        spawner.rushEnabled = true;
+        yield return 0.5f;
+        spawner.rushEnabled = false;
+        got = Take();
+        Log($"Fruit Rush: {got}: {Check(got == "RushStart")}");
+
+        Tap("Pause Button");
+        yield return 1.2f;
+        Log($"Paused: calm {music.calmVolume:F2}, beat {music.beatVolume:F2}: {Check(Mathf.Abs(music.calmVolume - 0.16f) < 0.01f && music.beatVolume == 0f)}");
+        GameSettings.musicOn = false;
+        yield return 1.2f;
+        Log($"Music off: running {music.isRunning}, listener volume {AudioListener.volume:F0}: {Check(!music.isRunning && AudioListener.volume == 1f)}");
+        GameSettings.musicOn = true;
+        yield return 1.2f;
+        Log($"Music on again: running {music.isRunning}, calm {music.calmVolume:F2}, apart {music.drift} samples: {Check(music.isRunning && music.drift == 0)}");
+        GameSettings.musicOn = musicWasOn;
     }
 }
