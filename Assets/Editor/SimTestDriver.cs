@@ -904,7 +904,7 @@ public static partial class SimTestDriver
         heldY = falling.transform.position.y;
         yield return 0.5f;
         Log($"Resume countdown over after {playingAfter:F2} s: {game.state}, paused {game.isPaused}, fruit moved {Mathf.Abs(falling.transform.position.y - heldY):F3} m in 0.5 s, hint \"{Hint()}\"");
-        Log($"Debug lines: {StatusText().Replace('\n', '|')}");
+        Log($"Debug lines: {HudText("Debug Text").Replace('\n', '|')}");
         spawner.StopSpawning();
     }
 
@@ -1177,7 +1177,7 @@ public static partial class SimTestDriver
             yield return 0f;
         }
 
-        yield return 0.3f;
+        yield return 2.2f;
         ScreenCapture.CaptureScreenshot(Path.GetFullPath("Temp/SimTest-hud-gameover.png"));
         yield return 0f;
         Log($"Game Over: panel shown {FindActive("Game Over Panel")}, round bar shown {FindActive("Round Bar")}, final \"{HudText("Final Score Text")}\", " +
@@ -1356,7 +1356,7 @@ public static partial class SimTestDriver
         while (play.MoveNext())
             yield return play.Current;
 
-        yield return 0.3f;
+        yield return 2.2f;
         Log($"Planned {plan}, got {outcomes}: {(outcomes.ToString() == plan ? "as planned" : "FAIL: not as planned")}");
         Log($"End: {game.state}, score {score.score} (worked by hand {expected}) {(score.score == expected ? "match" : "FAIL: mismatch")}, " +
             $"lives {score.lives}, best {score.highScore}, panel final \"{HudText("Final Score Text")}\", best line \"{HudText("Best Text")}\"");
@@ -1399,7 +1399,7 @@ public static partial class SimTestDriver
         while (play.MoveNext())
             yield return play.Current;
 
-        yield return 0.3f;
+        yield return 2.2f;
         Log($"Planned {plan}, got {outcomes}; {game.state}, score {score.score} (worked by hand 10), best {score.highScore}, " +
             $"panel final \"{HudText("Final Score Text")}\", best line \"{HudText("Best Text")}\"");
     }
@@ -1680,7 +1680,7 @@ public static partial class SimTestDriver
         var safeAreaRect = Object.FindAnyObjectByType<SafeAreaFitter>().GetComponent<RectTransform>();
         safeAreaRect.anchorMax = new Vector2(1f, 1f - cameraHole / Screen.height);
         var safe = new Rect(0f, 0f, Screen.width, Screen.height - cameraHole);
-        string[] parts = { "Status Background", "Pause Button", "Round Bar", "Countdown Text", "Start Button", "Game Over Panel", "Card", "Got It Button" };
+        string[] parts = { "Toast", "Pause Button", "Score Pill", "Lives Pill", "Combo Pill", "Countdown Text", "Get Ready Text", "Start Button", "Got It Button" };
 
         var wait = WaitForPlaneFloor(follower);
         while (wait.MoveNext())
@@ -1760,7 +1760,7 @@ public static partial class SimTestDriver
         yield return 0.3f;
         FindButton("Pause Button").onClick.Invoke();
         yield return 0.3f;
-        CheckLayout("paused", safe, "Status Background", "Pause Card", "Pause Title", "Resume Button", "Restart Button Pause", "Sound Button", "Vibration Button");
+        CheckLayout("paused", safe, "Pause Card", "Pause Title", "Resume Button", "Restart Button Pause", "Sound Button", "Vibration Button");
         ScreenCapture.CaptureScreenshot(Path.GetFullPath("Temp/SimTest-portrait-6-paused.png"));
         yield return 0.3f;
         FindButton("Resume Button").onClick.Invoke();
@@ -1773,9 +1773,9 @@ public static partial class SimTestDriver
         while (game.state != GameStateManager.GameState.GameOver && Time.time - overStart < 30f)
             yield return 0.1f;
 
-        yield return 0.8f;
+        yield return 2.2f;
         CheckLayout("game over", safe, parts);
-        CheckLayout("game over panel", safe, "Title", "Score Label", "Final Score Text", "Best Text", "Restart Button");
+        CheckLayout("game over panel", safe, "Title", "Final Score Text", "Best Text", "Stat Caught", "Stat Perfect", "Stat Streak", "Stat Time", "Fruit Caught", "Restart Button", "Home Button");
         ScreenCapture.CaptureScreenshot(Path.GetFullPath("Temp/SimTest-portrait-5-gameover.png"));
         yield return 0.3f;
         ARStatusText.showDebugInEditor = true;
@@ -2134,7 +2134,12 @@ public static partial class SimTestDriver
             ReadAt(Time.time + 0.6f, () => "+0.6 s: " + HeartState(heart), readings);
         }
 
-        popups.shown += Shown;
+        // These two do not come from the planned catches.
+        popups.shown += text =>
+        {
+            if (text != "Go!" && text != "New best!")
+                Shown(text);
+        };
         spawner.fruitLanded += Landed;
         var start = ScanAndStart(follower, game);
         while (start.MoveNext())
@@ -2148,8 +2153,7 @@ public static partial class SimTestDriver
         while (play.MoveNext())
             yield return play.Current;
 
-        yield return 1f;
-        popups.shown -= Shown;
+        yield return 2.2f;
         spawner.fruitLanded -= Landed;
         string got = string.Join(", ", shownTexts);
         Log($"Planned {plan}, got {outcomes}; {game.state}, score {score.score}");
@@ -2213,7 +2217,7 @@ public static partial class SimTestDriver
         }
 
         Log($"Ready: title shown {FindActive("Game Title")}, Start button scale {smallest:F3}-{largest:F3} over 1.4 s");
-        CheckLayout("start screen", safe, "Status Background", "Game Title", "Version Text", "Start Button");
+        CheckLayout("start screen", safe, "Game Title", "Version Text", "Start Button");
         ScreenCapture.CaptureScreenshot(Path.GetFullPath("Temp/SimTest-screens-1-start.png"));
         yield return 0.3f;
 
@@ -2243,15 +2247,15 @@ public static partial class SimTestDriver
             yield return play.Current;
 
         // Captured while the confetti is in the air.
-        yield return 0.35f;
+        yield return 1.6f;
         ScreenCapture.CaptureScreenshot(Path.GetFullPath("Temp/SimTest-screens-2-gameover.png"));
-        yield return 0.5f;
+        yield return 1f;
         effects.played -= EffectPlayed;
         Log($"Planned {plan}, got {outcomes}; {game.state}, score {score.score}, caught {score.caughtCount} (worked by hand 8), best streak {score.bestStreak} (worked by hand 7), " +
             $"round time {spawner.roundTime:F1} s");
-        Log($"Game Over: stats \"{HudText("Stats Text")}\", best line \"{HudText("Best Text")}\", confetti bursts {confetti}");
-        CheckLayout("game over", safe, "Game Over Panel");
-        CheckLayout("game over panel", safe, "Title", "Final Score Text", "Best Text", "Stats Text", "Restart Button");
+        Log($"Game Over: caught {HudText("Caught Value")}, streak {HudText("Streak Value")}, perfect {HudText("Perfect Value")}, time {HudText("Time Value")}, best line \"{HudText("Best Text")}\", confetti bursts {confetti}");
+        CheckLayout("game over", safe, "Game Over Panel Card");
+        CheckLayout("game over panel", safe, "Title", "Final Score Text", "Best Text", "Stat Caught", "Stat Perfect", "Stat Streak", "Stat Time", "Fruit Caught", "Restart Button", "Home Button");
         ARStatusText.showDebugInEditor = true;
     }
 
@@ -2845,15 +2849,11 @@ public static partial class SimTestDriver
         return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(button.transform);
     }
 
-    static string StatusText()
-    {
-        return GameObject.Find("Status Text").GetComponent<TMPro.TMP_Text>().text;
-    }
-
-    // The first line of the status text is the hint; the rest are debug lines.
+    // What the game tells the player to do now; "(none)" when there is nothing to do.
     static string Hint()
     {
-        return StatusText().Split('\n')[0];
+        string hint = Object.FindAnyObjectByType<ARStatusText>().hint;
+        return hint.Length > 0 ? hint : "(none)";
     }
 
     static string DescribeEdgeDistance(ARPlaneManager planeManager, FloorBasketFollower follower, Vector3 point)

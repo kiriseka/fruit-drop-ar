@@ -14,6 +14,11 @@ public class UiTheme : ScriptableObject
     TMP_FontAsset m_Font;
 
     [SerializeField]
+    [Tooltip("Material of text that stands over the camera picture: the font's own with a dark edge. A saved material, " +
+        "because a build leaves out the outline when no asset uses it.")]
+    Material m_OutlinedText;
+
+    [SerializeField]
     [Tooltip("Rounded card, stretches without distorting its corners.")]
     Sprite m_Panel;
 
@@ -56,6 +61,7 @@ public class UiTheme : ScriptableObject
     }
 
     public TMP_FontAsset font => m_Font;
+    public Material outlinedText => m_OutlinedText;
     public Sprite panel => m_Panel;
     public Sprite pill => m_Pill;
     public Sprite circle => m_Circle;

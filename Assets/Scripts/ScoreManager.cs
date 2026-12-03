@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -39,6 +40,7 @@ public class ScoreManager : MonoBehaviour
     int m_HighScoreAtRoundStart;
     int m_CaughtCount;
     int m_BestStreak;
+    readonly Dictionary<FruitType, int> m_CaughtByType = new Dictionary<FruitType, int>();
 
     /// <summary>
     /// Called whenever the score, streak or lives change.
@@ -65,6 +67,14 @@ public class ScoreManager : MonoBehaviour
     /// Good fruit caught this round. Fruit to avoid does not count.
     /// </summary>
     public int caughtCount => m_CaughtCount;
+
+    /// <summary>
+    /// How often this kind of fruit was caught this round.
+    /// </summary>
+    public int CaughtOf(FruitType fruitType)
+    {
+        return m_CaughtByType.TryGetValue(fruitType, out int count) ? count : 0;
+    }
 
     /// <summary>
     /// Perfect catches this round.
@@ -134,6 +144,16 @@ public class ScoreManager : MonoBehaviour
     public bool isNewHighScore => m_Score > m_HighScoreAtRoundStart;
 
     /// <summary>
+    /// Best score from before this round, which is the one to beat. 0 in the very first round.
+    /// </summary>
+    public int highScoreAtRoundStart => m_HighScoreAtRoundStart;
+
+    /// <summary>
+    /// How far the streak is on the way to the next multiplier, from 0 to 1. Stays at 1 at the highest multiplier.
+    /// </summary>
+    public float comboProgress => multiplier >= m_MaxMultiplier ? 1f : m_Streak % Mathf.Max(1, m_CatchesPerMultiplierStep) / (float)Mathf.Max(1, m_CatchesPerMultiplierStep);
+
+    /// <summary>
     /// Multiplier the next catch will score with.
     /// </summary>
     public int multiplier => Mathf.Min(m_MaxMultiplier, 1 + m_Streak / Mathf.Max(1, m_CatchesPerMultiplierStep));
@@ -167,6 +187,7 @@ public class ScoreManager : MonoBehaviour
         m_Streak = 0;
         m_Lives = m_StartingLives;
         m_CaughtCount = 0;
+        m_CaughtByType.Clear();
         m_PerfectCount = 0;
         pointsFactor = 1;
         hasShield = false;
@@ -220,6 +241,7 @@ public class ScoreManager : MonoBehaviour
             m_PerfectCount += isPerfectCatch ? 1 : 0;
             m_Streak += 1 + fruitType.streakBonus;
             m_CaughtCount++;
+            m_CaughtByType[fruitType] = CaughtOf(fruitType) + 1;
             m_BestStreak = Mathf.Max(m_BestStreak, m_Streak);
         }
         else

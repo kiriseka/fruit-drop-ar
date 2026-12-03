@@ -1,101 +1,147 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 
 /// <summary>
-/// Shows a one-line hint telling the user what ARCore needs next, with optional raw session diagnostics.
+/// Tells the player what the phone needs, such as more light or a slower hand. During a round it is a toast at the
+/// bottom of the screen that only shows while there is something to do; before a round the home screen shows
+/// <see cref="hint"/> in its own place. Put this on the object with the safe area; it builds its parts there.
 /// </summary>
+[RequireComponent(typeof(RectTransform))]
 public class ARStatusText : MonoBehaviour
 {
     [SerializeField]
-    TMP_Text m_Text;
-
-    [SerializeField]
-    ARPlaneManager m_PlaneManager;
-
-    [SerializeField]
-    ARPointCloudManager m_PointCloudManager;
-
-    [SerializeField]
+    [Tooltip("The floor and the basket. Found in the scene when left empty.")]
     FloorBasketFollower m_Basket;
 
     [SerializeField]
-    [Tooltip("Optional. Turns the hints into game instructions once the floor is ready.")]
+    [Tooltip("Where the game is in its flow. Found in the scene when left empty.")]
     GameStateManager m_Game;
 
     [SerializeField]
-    [Tooltip("Optional. Adds the round's catches and misses to the debug lines.")]
+    [Tooltip("Adds the round's catches and misses to the debug lines. Found in the scene when left empty.")]
     FruitSpawner m_Spawner;
 
     [SerializeField]
-    [Tooltip("Optional. Adds the score and lives to the debug lines.")]
-    ScoreManager m_Score;
+    [Tooltip("Also show session state, feature point and plane counts, and the phone's height above the floor. Always on in the Editor.")]
+    bool m_ShowDebug;
 
     [SerializeField]
-    [Tooltip("Also show session state, feature point and plane counts, and the phone's height above the floor under the hint. Always on in the Editor.")]
-    bool m_ShowDebug;
+    [Tooltip("Seconds between looks at what to say.")]
+    float m_UpdateInterval = 0.25f;
+
+    [SerializeField]
+    [Tooltip("Seconds a hint has to hold before the toast shows it, so a moment's shake does not flash one up.")]
+    float m_ToastDelay = 0.5f;
+
+    ARPlaneManager m_PlaneManager;
+    ARPointCloudManager m_PointCloudManager;
+    GameObject m_Toast;
+    TMP_Text m_Text;
+    TMP_Text m_DebugText;
+    float m_NextUpdateTime;
+    float m_HintSince;
 
     /// <summary>
     /// Development switch: false hides the debug lines in the Editor too, so a capture shows what a phone shows.
     /// </summary>
     public static bool showDebugInEditor = true;
 
-    [SerializeField]
-    [Tooltip("Seconds between text refreshes.")]
-    float m_UpdateInterval = 0.25f;
+    /// <summary>
+    /// What the player should do now, or an empty text when there is nothing.
+    /// </summary>
+    public string hint { get; private set; } = "";
 
-    float m_NextUpdateTime;
+    /// <summary>
+    /// True while the toast is on screen.
+    /// </summary>
+    public bool isToastShown => m_Toast != null && m_Toast.activeSelf;
+
+    void Awake()
+    {
+        if (m_Basket == null)
+            m_Basket = FindAnyObjectByType<FloorBasketFollower>();
+
+        if (m_Game == null)
+            m_Game = FindAnyObjectByType<GameStateManager>();
+
+        if (m_Spawner == null)
+            m_Spawner = FindAnyObjectByType<FruitSpawner>();
+
+        m_PlaneManager = FindAnyObjectByType<ARPlaneManager>();
+        m_PointCloudManager = FindAnyObjectByType<ARPointCloudManager>();
+
+        var bottom = new Vector2(0.5f, 0f);
+        var toast = UiBuilder.NewPill("Toast", transform, bottom, bottom, UiBuilder.cream).Fix(bottom, bottom, new Vector2(0f, 130f), new Vector2(880f, 116f));
+        m_Toast = toast.gameObject;
+        UiBuilder.NewIcon("Icon", toast.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), "Phone", UiBuilder.forest).Fix(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(72f, 72f));
+        m_Text = UiBuilder.NewText("Toast Text", toast.transform, new Vector2(0.14f, 0.1f), new Vector2(0.95f, 0.9f), "", 44f, UiBuilder.forest, TextAlignmentOptions.Left);
+        m_Toast.AddComponent<CanvasGroup>().blocksRaycasts = false;
+        m_Toast.AddComponent<UiPanel>().SetCard(toast.rectTransform);
+        m_Toast.SetActive(false);
+
+        m_DebugText = UiBuilder.NewText("Debug Text", transform, Vector2.zero, new Vector2(1f, 0f), "", 26f, Color.white, TextAlignmentOptions.BottomLeft).Outlined();
+        m_DebugText.rectTransform.pivot = Vector2.zero;
+        m_DebugText.rectTransform.anchoredPosition = new Vector2(20f, 10f);
+        m_DebugText.rectTransform.sizeDelta = new Vector2(-40f, 110f);
+    }
 
     void Update()
     {
-        if (m_Text == null || Time.unscaledTime < m_NextUpdateTime)
+        if (Time.unscaledTime < m_NextUpdateTime)
             return;
 
         m_NextUpdateTime = Time.unscaledTime + m_UpdateInterval;
-
-        int planeCount = m_PlaneManager != null ? m_PlaneManager.trackables.count : 0;
-        bool showing = m_Basket != null && m_Basket.isBasketVisible;
-        var floorSource = m_Basket != null ? m_Basket.floorSource : FloorBasketFollower.FloorSource.None;
-        string text = GetHint(showing, floorSource, m_Game);
-
-        if (m_ShowDebug || (Application.isEditor && showDebugInEditor))
+        string next = GetHint(m_Basket, m_Game);
+        if (next != hint)
         {
-            // Feature points are what ARCore builds planes from; zero means the camera sees nothing trackable.
-            int pointCount = 0;
-            if (m_PointCloudManager != null)
-            {
-                foreach (var cloud in m_PointCloudManager.trackables)
-                {
-                    if (cloud.positions.HasValue)
-                        pointCount += cloud.positions.Value.Length;
-                }
-            }
-
-            // Compare this with a tape measure from the floor to the phone to check the floor estimate.
-            string floorText = floorSource.ToString();
-            var camera = Camera.main;
-            if (floorSource != FloorBasketFollower.FloorSource.None && camera != null)
-                floorText += $", phone {camera.transform.position.y - m_Basket.floorHeight:F2} m above it";
-
-            text += $"\nSession: {ARSession.state} ({ARSession.notTrackingReason})\n" +
-                $"Points: {pointCount}   Planes: {planeCount}\n" +
-                $"Floor: {floorText}";
-
-            if (m_Game != null)
-                text += $"\nGame: {m_Game.state}{(m_Game.isPaused ? " (paused)" : "")}";
-
-            if (m_Score != null)
-                text += $"   Score: {m_Score.score}   Lives: {m_Score.lives}";
-
-            if (m_Spawner != null)
-                text += $"   Caught: {m_Spawner.caughtCount}   Missed: {m_Spawner.missedCount}";
+            hint = next;
+            m_HintSince = Time.unscaledTime;
         }
 
-        m_Text.text = text;
+        // The pause menu says enough by itself, and the other screens have their own place for the hint.
+        bool show = hint.Length > 0 && GameStateManager.IsInRound(m_Game.state) && !m_Game.isPausedByPlayer && Time.unscaledTime - m_HintSince >= m_ToastDelay;
+        if (show)
+            m_Text.text = hint;
+
+        if (m_Toast.activeSelf != show)
+            m_Toast.SetActive(show);
+
+        bool debug = m_ShowDebug || (Application.isEditor && showDebugInEditor);
+        m_DebugText.text = debug ? DebugLines() : "";
     }
 
-    static string GetHint(bool showing, FloorBasketFollower.FloorSource floorSource, GameStateManager game)
+    string DebugLines()
+    {
+        // Feature points are what ARCore builds planes from; zero means the camera sees nothing trackable.
+        int pointCount = 0;
+        if (m_PointCloudManager != null)
+        {
+            foreach (var cloud in m_PointCloudManager.trackables)
+            {
+                if (cloud.positions.HasValue)
+                    pointCount += cloud.positions.Value.Length;
+            }
+        }
+
+        // Compare this with a tape measure from the floor to the phone to check the floor estimate.
+        string floorText = m_Basket.floorSource.ToString();
+        var camera = Camera.main;
+        if (m_Basket.floorSource != FloorBasketFollower.FloorSource.None && camera != null)
+            floorText += $", phone {camera.transform.position.y - m_Basket.floorHeight:F2} m above it";
+
+        var lines = new List<string>
+        {
+            $"Session: {ARSession.state} ({ARSession.notTrackingReason})   Points: {pointCount}   Planes: {(m_PlaneManager != null ? m_PlaneManager.trackables.count : 0)}",
+            $"Floor: {floorText}",
+            $"Game: {m_Game.state}{(m_Game.isPaused ? " (paused)" : "")}   Round: {m_Spawner.roundTime:F0} s   Caught: {m_Spawner.caughtCount}   Missed: {m_Spawner.missedCount}",
+        };
+        return string.Join("\n", lines);
+    }
+
+    static string GetHint(FloorBasketFollower basket, GameStateManager game)
     {
         switch (ARSession.notTrackingReason)
         {
@@ -107,34 +153,23 @@ public class ARStatusText : MonoBehaviour
                 return "Need more light";
         }
 
-        if (game != null && game.isPausedByPlayer)
-            return "Paused";
+        switch (game.state)
+        {
+            case GameStateManager.GameState.Countdown when game.isPaused:
+            case GameStateManager.GameState.Paused:
+                return "Point the phone at the floor to carry on";
 
-        if (game != null && game.isPaused)
-            return "Paused. Point the phone at the floor to carry on";
+            case GameStateManager.GameState.Scanning:
+                if (!basket.isBasketVisible)
+                    return "Point the phone at the floor and move it slowly";
 
-        if (game != null && (game.state == GameStateManager.GameState.Countdown || game.state == GameStateManager.GameState.Resuming))
-            return "Get ready...";
+                // A plane floor but no Play yet means too little floor has been found ahead for fruit to land on.
+                return basket.floorSource == FloorBasketFollower.FloorSource.Plane
+                    ? "Scan more of the floor ahead of you"
+                    : "Finding the floor... move the phone slowly";
 
-        if (game != null && game.state == GameStateManager.GameState.Playing)
-            return "Catch the falling fruit!";
-
-        if (game != null && game.state == GameStateManager.GameState.GameOver)
-            return "Game over";
-
-        if (game != null && game.state == GameStateManager.GameState.Ready)
-            return "Floor found. Tap Start";
-
-        if (showing && floorSource == FloorBasketFollower.FloorSource.Assumed)
-            return "Finding the floor... move the phone slowly";
-
-        // A plane floor but no Start yet means too little floor has been found ahead for fruit to land on.
-        if (showing && game != null && floorSource == FloorBasketFollower.FloorSource.Plane)
-            return "Scan more of the floor ahead of you";
-
-        if (showing)
-            return "Move the phone to move the basket";
-
-        return "Point the phone at the floor and move it slowly";
+            default:
+                return "";
+        }
     }
 }

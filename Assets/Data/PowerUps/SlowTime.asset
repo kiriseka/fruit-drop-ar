@@ -23,3 +23,4 @@ MonoBehaviour:
   m_IsHazard: 0
   m_PowerUp: 2
   m_Icon: Slow
+  m_Picture: {fileID: 21300000, guid: ccdcc41d1ce7d7b41b1546dca0110781, type: 3}

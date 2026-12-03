@@ -39,6 +39,18 @@ public static class SceneSetup
         SetReferences(powerUps, "m_Types", types);
         Ensure<PowerUpAura>(Find("Game"));
 
+        // Parts of V1.0's screens that are built in code since V2.0.
+        Remove("Status Background");
+        Remove("Round Bar");
+        Remove("Countdown Text");
+        Remove("Game Over Panel");
+        if (Find("Status Canvas").TryGetComponent<ARStatusText>(out var oldStatus))
+            UnityEngine.Object.DestroyImmediate(oldStatus);
+
+        Ensure<ARStatusText>(safeArea);
+        Ensure<GameOverScreen>(safeArea);
+
+        EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Debug.Log("[SceneSetup] Scene is up to date");
     }
@@ -52,6 +64,19 @@ public static class SceneSetup
         }
 
         throw new InvalidOperationException($"No object called {name} in the scene");
+    }
+
+    static void Remove(string name)
+    {
+        foreach (var transform in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+        {
+            if (transform == null || transform.name != name)
+                continue;
+
+            UnityEngine.Object.DestroyImmediate(transform.gameObject);
+            Debug.Log($"[SceneSetup] Removed {name}");
+            return;
+        }
     }
 
     static void SetReference(Component component, string property, UnityEngine.Object value)

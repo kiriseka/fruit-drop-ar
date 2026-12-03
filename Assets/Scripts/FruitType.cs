@@ -64,6 +64,11 @@ public class FruitType : ScriptableObject
     [Tooltip("Icon that stands for it in the HUD, by its name in the UI theme. Only for power-ups.")]
     string m_Icon;
 
+    [SerializeField]
+    [Tooltip("Flat picture of it, for the screens. Made by Fruit Drop > Render Pictures.")]
+    Sprite m_Picture;
+
+    public Sprite picture => m_Picture;
     public PowerUpType powerUp => m_PowerUp;
     public bool isPowerUp => m_PowerUp != PowerUpType.None;
     public string icon => m_Icon;

@@ -121,7 +121,9 @@ public static class UiBuilder
     /// </summary>
     public static Image NewPill(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Color color, bool takesTaps = false)
     {
-        return Frame(NewImage(name, parent, anchorMin, anchorMax, color, takesTaps), UiTheme.current.pill, 1f);
+        var image = Frame(NewImage(name, parent, anchorMin, anchorMax, color, takesTaps), UiTheme.current.pill, 1f);
+        image.gameObject.AddComponent<RoundEnds>();
+        return image;
     }
 
     static Image Frame(Image image, Sprite sprite, float cornerScale)
@@ -147,7 +149,7 @@ public static class UiBuilder
         ((RectTransform)inside.transform).offsetMin = Vector2.one * 400f;
         ((RectTransform)inside.transform).offsetMax = Vector2.one * -400f;
 
-        card = (RectTransform)NewRect("Card", inside.transform, cardMin, cardMax).transform;
+        card = (RectTransform)NewRect(name + " Card", inside.transform, cardMin, cardMax).transform;
         var shadow = NewImage("Shadow", card, Vector2.zero, Vector2.one, Color.black.WithAlpha(0.35f));
         shadow.sprite = UiTheme.current.shadow;
         shadow.type = Image.Type.Sliced;
@@ -192,12 +194,9 @@ public static class UiBuilder
     /// <summary>
     /// Puts a dark edge around a text, so it reads over any camera picture.
     /// </summary>
-    public static T Outlined<T>(this T text, float width = 0.25f) where T : TMP_Text
+    public static T Outlined<T>(this T text) where T : TMP_Text
     {
-        // Widening the letters by the same amount keeps the outline from eating into them.
-        text.fontMaterial.SetFloat(ShaderUtilities.ID_FaceDilate, width * 0.6f);
-        text.outlineWidth = width;
-        text.outlineColor = forest;
+        text.fontSharedMaterial = UiTheme.current.outlinedText;
         return text;
     }
 

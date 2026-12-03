@@ -43,10 +43,6 @@ public class GameStateManager : MonoBehaviour
     Button m_StartButton;
 
     [SerializeField]
-    [Tooltip("Optional. Shown at Game Over; starts a new round when pressed.")]
-    Button m_RestartButton;
-
-    [SerializeField]
     [Tooltip("Seconds of 3-2-1 countdown before fruit starts to fall.")]
     float m_CountdownSeconds = 3f;
 
@@ -111,9 +107,6 @@ public class GameStateManager : MonoBehaviour
         if (m_StartButton != null)
             m_StartButton.onClick.AddListener(StartRound);
 
-        if (m_RestartButton != null)
-            m_RestartButton.onClick.AddListener(Restart);
-
         if (m_Score != null)
             m_Score.outOfLives += OnOutOfLives;
     }
@@ -122,9 +115,6 @@ public class GameStateManager : MonoBehaviour
     {
         if (m_StartButton != null)
             m_StartButton.onClick.RemoveListener(StartRound);
-
-        if (m_RestartButton != null)
-            m_RestartButton.onClick.RemoveListener(Restart);
 
         if (m_Score != null)
             m_Score.outOfLives -= OnOutOfLives;
@@ -315,6 +305,30 @@ public class GameStateManager : MonoBehaviour
         UpdateScreenSleep();
     }
 
+    /// <summary>
+    /// Back to the home screen, from Game Over or from the player's pause, which ends the round without a result.
+    /// </summary>
+    public void GoHome()
+    {
+        if (m_State != GameState.GameOver && !m_PausedByPlayer)
+            return;
+
+        m_Spawner.StopSpawning();
+        m_Spawner.isPaused = false;
+        if (m_PausedByPlayer)
+        {
+            m_PausedByPlayer = false;
+            playerPauseChanged?.Invoke(false);
+        }
+
+        // The floor is still known, so Ready follows at once unless the player has walked off it.
+        Debug.Log("[GameStateManager] Home");
+        m_FailedChecks = 0;
+        m_NextFloorCheckTime = 0f;
+        SetState(GameState.Scanning);
+        UpdateScreenSleep();
+    }
+
     // Android calls this when the app goes to the background, for a call or the home button. The round is held
     // as a player pause, so it waits for the player instead of carrying on the moment they come back.
     void OnApplicationPause(bool paused)
@@ -346,7 +360,10 @@ public class GameStateManager : MonoBehaviour
         }
     }
 
-    static bool IsInRound(GameState state)
+    /// <summary>
+    /// True from the countdown to the last life, pauses included.
+    /// </summary>
+    public static bool IsInRound(GameState state)
     {
         return state == GameState.Countdown || state == GameState.Playing || state == GameState.Paused || state == GameState.Resuming;
     }
@@ -419,8 +436,5 @@ public class GameStateManager : MonoBehaviour
     {
         if (m_StartButton != null)
             m_StartButton.gameObject.SetActive(m_State == GameState.Ready);
-
-        if (m_RestartButton != null)
-            m_RestartButton.gameObject.SetActive(m_State == GameState.GameOver);
     }
 }

@@ -6,7 +6,7 @@ This file is the single source of truth for the gameplay phase. Any session that
 
 - **Frozen version:** v0.3.1 on `main` (V0.3 game plus the iOS build settings). Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
 - **Work branch:** `gameplay`.
-- **Next step:** V2.0 step 5.
+- **Next step:** V2.0 step 6.
 - **Goal of the current run** (agreed with the user, 2026-12-03): turn 1.0 from a prototype into a finished Endless game: satisfying pacing and catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only. It ends in the full `v2.0` release and the merge into `main`, as the user chose; the release notes must say it was not tested on a phone.
 - **Not in this run:** levels (the user wants them once the gameplay is satisfying), missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
 - **Released before:** Fruit Drop AR 1.0 (`v1.0`) is on `main`.
@@ -510,7 +510,13 @@ Existing scripted rounds keep their hand-worked totals (205 and 90): the sim dri
   - Found on the way: bubbles of 8 cm radius touched the floor before their middle passed the 7 cm rim, so they could never be caught. Now 6.2 cm, and a test holds everything that falls to it.
   - A power-up first dropped **beside** the regular fruit, which made rounds shorter (median 80 s). It now takes the place of a drop. `human-round`, 5 rounds: 71, 80, 87, 107, 118 s, median **87 s**. That is the same as without power-ups (91 s) within what five rounds can show; the modelled player does not use them cleverly.
   - Tests: 64 EditMode and 1 PlayMode pass.
-- [ ] 5. **Round HUD:** rounded score and hearts pills, combo bar, power-up chips with a draining ring, hints only as a toast when the player must act, "New best!" mid-round.
+- [x] 5. **Round HUD:** rounded score and hearts pills, combo bar, power-up chips with a draining ring, hints only as a toast when the player must act, "New best!" mid-round.
+  - `GameHUD` is built in code now: score pill with the best under it, hearts pill, combo bar (flame, way to the next multiplier, ×N), a chip with a draining ring per working power-up that blinks in its last 2 s, and a springing 3-2-1 above the basket. The old scene objects are gone; the names the tests read stayed.
+  - `ARStatusText` is a toast at the bottom that shows only in a round, when the player has to do something for half a second or longer. Its `hint` is there for the home screen.
+  - The Game Over screen moved here from step 6, because the new HUD no longer draws it: `GameOverScreen` counts the score up, compares it with the best ("Only 20 short of your best"), and shows caught, perfect, streak, time and a picture of each fruit caught with its count. `Fruit Drop > Render Pictures` photographs the prefabs for it.
+  - "Go!" at the start and "New best!" the moment the old best is beaten.
+  - Found on the way: text outlines never showed, and would have been left out of a build, because no saved material had them switched on. There is one now (`Fredoka-SemiBold Outlined.mat`).
+  - Simulation: `score-round` 205, `best` 10, `hud` 90, `hud-feedback` pop-ups and `power-ups` all as worked by hand; `portrait` and `screens` have every part inside the safe area. Tests: 72 EditMode and 1 PlayMode pass.
 - [ ] 6. **Screens and flow:** home screen with a scanning guide, four-page How to play that can be reopened, Settings with credits, Home and confirmations in the pause menu, animated Game Over with the fruit caught per type, problem screens (camera refused, AR not supported, ARCore missing).
 - [ ] 7. **Sound:** generated music loop with its own switch; button, countdown, combo, perfect, power-up and Rush sounds.
 - [ ] 8. **Leftovers and full check:** corner inset in `ClampToFloor`; layouts at 1080×2400, 1080×1920 and 1600×2560; full regression and tests.

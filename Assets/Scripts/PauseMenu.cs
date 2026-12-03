@@ -97,18 +97,11 @@ public class PauseMenu : MonoBehaviour
 
     void Build()
     {
-        // The hint band spans 90 to 220 units below the top of the safe area; the button sits at its right end.
-        var pause = UiBuilder.NewImage("Pause Button", transform, Vector2.one, Vector2.one, new Color(UiBuilder.forest.r, UiBuilder.forest.g, UiBuilder.forest.b, 0.85f), true);
-        var pauseRect = pause.rectTransform;
-        pauseRect.pivot = Vector2.one;
-        pauseRect.anchoredPosition = new Vector2(-40f, -100f);
-        pauseRect.sizeDelta = new Vector2(110f, 110f);
-        pause.gameObject.AddComponent<Button>().onClick.AddListener(() => m_Game.PauseByPlayer());
-
-        // Two bars rather than a text glyph, so the symbol does not depend on the font.
-        UiBuilder.NewImage("Bar Left", pause.transform, new Vector2(0.30f, 0.25f), new Vector2(0.43f, 0.75f), Color.white);
-        UiBuilder.NewImage("Bar Right", pause.transform, new Vector2(0.57f, 0.25f), new Vector2(0.70f, 0.75f), Color.white);
-        m_PauseButton = pause.gameObject;
+        // At the right end of the HUD, beside the hearts.
+        var slot = UiBuilder.NewRect("Pause Slot", transform, Vector2.one, Vector2.one);
+        ((RectTransform)slot.transform).Fix(Vector2.one, Vector2.one, new Vector2(-32f, -24f), new Vector2(112f, 112f));
+        UiBuilder.NewIconButton("Pause Button", slot.transform, "Pause", UiBuilder.forest.WithAlpha(0.9f), Color.white, () => m_Game.PauseByPlayer());
+        m_PauseButton = slot;
 
         // The menu: a dim layer that takes every tap, and a card with the buttons.
         m_Panel = UiBuilder.NewImage("Pause Menu", transform, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0.55f), true).gameObject;

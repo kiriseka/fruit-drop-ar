@@ -270,4 +270,40 @@ public class ScoreManagerTests
         Assert.AreEqual(0, m_Score.caughtCount);
         Assert.AreEqual(0, m_Score.bestStreak);
     }
+
+    [Test]
+    public void TheWayToTheNextMultiplier_FillsUpAndStartsAgain()
+    {
+        Assert.AreEqual(0f, m_Score.comboProgress, 0.001f);
+        Catch(m_Red, 4);
+        Assert.AreEqual(0.8f, m_Score.comboProgress, 0.001f);
+        Catch(m_Red);
+        Assert.AreEqual(0f, m_Score.comboProgress, 0.001f);
+        Catch(m_Red, 20);
+        Assert.AreEqual(1f, m_Score.comboProgress, 0.001f);
+    }
+
+    [Test]
+    public void CatchesAreCounted_PerKindOfFruit()
+    {
+        Catch(m_Red, 3);
+        Catch(m_Golden);
+        Catch(m_Rotten);
+        Assert.AreEqual(3, m_Score.CaughtOf(m_Red));
+        Assert.AreEqual(1, m_Score.CaughtOf(m_Golden));
+        Assert.AreEqual(0, m_Score.CaughtOf(m_Rotten));
+        m_Score.ResetRound();
+        Assert.AreEqual(0, m_Score.CaughtOf(m_Red));
+    }
+
+    [TestCase(300, 0, "Your first score to beat")]
+    [TestCase(300, 200, "100 more than your old best")]
+    [TestCase(180, 200, "Only 20 short of your best, 200")]
+    [TestCase(200, 200, "Level with your best!")]
+    [TestCase(50, 200, "Best 200")]
+    [TestCase(0, 0, "No points this time")]
+    public void TheLineUnderTheFinalScore_ComparesItWithTheBest(int score, int best, string expected)
+    {
+        Assert.AreEqual(expected, GameOverScreen.BestLine(score, best));
+    }
 }

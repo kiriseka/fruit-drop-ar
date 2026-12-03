@@ -21,3 +21,6 @@ MonoBehaviour:
   m_SpawnWeight: 2
   m_StreakBonus: 0
   m_IsHazard: 1
+  m_PowerUp: 0
+  m_Icon: 
+  m_Picture: {fileID: 21300000, guid: 0e1b4318ed727a944bac959ca11576bd, type: 3}

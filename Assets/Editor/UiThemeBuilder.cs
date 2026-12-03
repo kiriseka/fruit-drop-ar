@@ -13,6 +13,7 @@ public static class UiThemeBuilder
 {
     const string k_FontPath = "Assets/Fonts/Fredoka-SemiBold.ttf";
     const string k_FontAssetPath = "Assets/Fonts/Fredoka-SemiBold SDF.asset";
+    const string k_OutlinePath = "Assets/Fonts/Fredoka-SemiBold Outlined.mat";
     const string k_ThemePath = "Assets/Resources/UiTheme.asset";
 
     // Everything the game writes: the printable ASCII characters and a few signs.
@@ -34,6 +35,7 @@ public static class UiThemeBuilder
 
         var serialized = new SerializedObject(theme);
         serialized.FindProperty("m_Font").objectReferenceValue = BuildFont();
+        serialized.FindProperty("m_OutlinedText").objectReferenceValue = BuildOutline(BuildFont());
         foreach (string frame in new[] { "Panel", "Pill", "Circle", "Ring", "Shadow", "EdgeGlow" })
             serialized.FindProperty("m_" + frame).objectReferenceValue = LoadSprite(frame);
 
@@ -54,6 +56,24 @@ public static class UiThemeBuilder
     static Sprite LoadSprite(string name)
     {
         return AssetDatabase.LoadAssetAtPath<Sprite>($"{UiSpriteGenerator.folder}/{name}.png");
+    }
+
+    static Material BuildOutline(TMP_FontAsset font)
+    {
+        var material = AssetDatabase.LoadAssetAtPath<Material>(k_OutlinePath);
+        if (material == null)
+        {
+            material = new Material(font.material);
+            AssetDatabase.CreateAsset(material, k_OutlinePath);
+        }
+
+        // The letters are made wider by about what the edge takes from them.
+        material.EnableKeyword("OUTLINE_ON");
+        material.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.25f);
+        material.SetFloat(ShaderUtilities.ID_FaceDilate, 0.18f);
+        material.SetColor(ShaderUtilities.ID_OutlineColor, UiBuilder.forest);
+        EditorUtility.SetDirty(material);
+        return material;
     }
 
     static TMP_FontAsset BuildFont()

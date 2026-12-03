@@ -50,11 +50,9 @@ public class StartScreen : MonoBehaviour
         // the point where auto-sizing would fill the box.
         var title = UiBuilder.NewText("Title Text", titleBox.transform, new Vector2(0.04f, 0.38f), new Vector2(0.96f, 1f), "Fruit Drop AR", 104f, UiBuilder.lemon, TextAlignmentOptions.Center);
         title.fontStyle = FontStyles.Bold;
-        title.outlineWidth = 0.25f;
-        title.outlineColor = UiBuilder.forest;
+        title.Outlined();
         var tagline = UiBuilder.NewText("Tagline Text", titleBox.transform, new Vector2(0.04f, 0.08f), new Vector2(0.96f, 0.36f), "Catch the fruit falling onto your floor", 46f, Color.white, TextAlignmentOptions.Center);
-        tagline.outlineWidth = 0.2f;
-        tagline.outlineColor = UiBuilder.forest;
+        tagline.Outlined();
         m_Title = titleBox;
 
         var version = UiBuilder.NewText("Version Text", transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), $"v{Application.version}", 36f, new Color(1f, 1f, 1f, 0.6f), TextAlignmentOptions.Center);

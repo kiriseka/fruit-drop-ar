@@ -23,3 +23,4 @@ MonoBehaviour:
   m_IsHazard: 0
   m_PowerUp: 3
   m_Icon: Double
+  m_Picture: {fileID: 21300000, guid: d533440436c8cbb46ac7aeece15f3214, type: 3}

@@ -164,6 +164,11 @@ public class FruitSpawner : MonoBehaviour
     }
 
     /// <summary>
+    /// The kinds of fruit that can drop, power-ups aside.
+    /// </summary>
+    public IReadOnlyList<FruitType> fruitTypes => m_FruitTypes;
+
+    /// <summary>
     /// A power-up that takes the place of the next regular drop, so that it never adds to what there is to catch.
     /// Null once it has dropped.
     /// </summary>

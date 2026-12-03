@@ -23,3 +23,4 @@ MonoBehaviour:
   m_IsHazard: 0
   m_PowerUp: 5
   m_Icon: HeartPlus
+  m_Picture: {fileID: 21300000, guid: ffb79262009c05546b8eb60affc3cdb4, type: 3}

@@ -28,7 +28,7 @@ public class FruitPointer : MonoBehaviour
 
     [SerializeField]
     [Tooltip("Room kept free at the top for the score, and at the bottom, in canvas units.")]
-    Vector2 m_TopAndBottomInset = new Vector2(420f, 180f);
+    Vector2 m_TopAndBottomInset = new Vector2(380f, 300f);
 
     RectTransform m_Rect;
     RectTransform m_Arrow;

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: UiTheme
   m_EditorClassIdentifier: FruitDropAR::UiTheme
   m_Font: {fileID: 11400000, guid: f985698b7c2597643a5520e12a60ff62, type: 2}
+  m_OutlinedText: {fileID: 2100000, guid: 59c3bdd7df1156644a600d477460bbc0, type: 2}
   m_Panel: {fileID: 21300000, guid: dd010c3e1a817344fbe866ed146f15f4, type: 3}
   m_Pill: {fileID: 21300000, guid: 9d62b6ed3c55a1345b693521cb687c97, type: 3}
   m_Circle: {fileID: 21300000, guid: 0afaee64d3997f84d8d60f126c2d86d7, type: 3}

@@ -1,50 +1,50 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Shows the round on screen: the score, the combo multiplier and a heart for each life during a round,
-/// the 3-2-1 countdown, and the Game Over panel with the score, the best score and a Restart button.
+/// The round on screen: the score with the best score under it, a heart for each life, how far the streak is from the
+/// next multiplier, the power-ups that are working with the time they have left, and the 3-2-1 countdown.
 /// It only displays; the rules live in <see cref="ScoreManager"/> and the flow in <see cref="GameStateManager"/>.
+/// Put this on the object with the safe area; it builds its parts there.
 /// </summary>
+[RequireComponent(typeof(RectTransform))]
 public class GameHUD : MonoBehaviour
 {
+    /// <summary>
+    /// How far down from the top of the safe area the HUD reaches, in canvas units. Call-outs go below it.
+    /// </summary>
+    public const float height = 284f;
+
+    const float k_Margin = 32f;
+    const float k_ChipSize = 104f;
+    const float k_ChipGap = 12f;
+
+    class Chip
+    {
+        public PowerUpType powerUp;
+        public RectTransform rect;
+        public Image ring;
+        public CanvasGroup group;
+        public float age;
+    }
+
     [SerializeField]
-    [Tooltip("Where the game is in its flow; decides which parts of the HUD show.")]
+    [Tooltip("Where the game is in its flow; decides which parts of the HUD show. Found in the scene when left empty.")]
     GameStateManager m_Game;
 
     [SerializeField]
-    [Tooltip("Score, multiplier, lives and best score to show.")]
+    [Tooltip("Score, multiplier, lives and best score to show. Found in the scene when left empty.")]
     ScoreManager m_Score;
 
     [SerializeField]
-    [Tooltip("Row at the top with the score, multiplier and hearts. Shown from the countdown until Game Over.")]
-    GameObject m_RoundBar;
-
-    [SerializeField]
-    [Tooltip("Current score.")]
-    TMP_Text m_ScoreText;
-
-    [SerializeField]
-    [Tooltip("Multiplier the next catch scores with, such as ×2. Hidden at ×1.")]
-    TMP_Text m_ComboText;
-
-    [SerializeField]
-    [Tooltip("One heart per starting life, left to right. Lost lives are dimmed rather than hidden, " +
-        "so the player can see how many they started with.")]
-    Image[] m_Hearts;
+    [Tooltip("The power-ups that are working. Found in the scene when left empty.")]
+    PowerUpManager m_PowerUps;
 
     [SerializeField]
     [Tooltip("Opacity of the heart for a life that has been lost.")]
     float m_LostHeartAlpha = 0.25f;
-
-    [SerializeField]
-    [Tooltip("Optional. Round stats on the Game Over panel: fruit caught, best streak and how long the round lasted.")]
-    TMP_Text m_StatsText;
-
-    [SerializeField]
-    [Tooltip("Optional. Gives how long the round lasted, for the stats.")]
-    FruitSpawner m_Spawner;
 
     [SerializeField]
     [Tooltip("Seconds the score takes to count up, or down, to a new value.")]
@@ -55,80 +55,189 @@ public class GameHUD : MonoBehaviour
     float m_HeartLossSeconds = 0.4f;
 
     [SerializeField]
-    [Tooltip("Large number in the middle of the screen during the countdown.")]
+    [Tooltip("A power-up's chip blinks when it has this many seconds left.")]
+    float m_ChipWarningSeconds = 2f;
+
+    GameObject m_RoundBar;
+    TMP_Text m_ScoreText;
+    TMP_Text m_BestText;
+    GameObject m_Combo;
+    TMP_Text m_ComboText;
+    RectTransform m_ComboFill;
+    Image m_ComboFillImage;
+    GameObject m_Countdown;
     TMP_Text m_CountdownText;
+    readonly List<Chip> m_Chips = new List<Chip>();
+    Image[] m_Hearts;
 
-    [SerializeField]
-    [Tooltip("Panel shown at Game Over. Holds the Restart button, which the GameStateManager shows and wires.")]
-    GameObject m_GameOverPanel;
+    // Animation state: the score as shown while it counts, the multiplier punch, and each heart's loss or gain.
+    float m_ShownScore;
+    float m_ScoreRate;
+    float m_ShownProgress;
+    int m_ShownMultiplier = 1;
+    float m_ComboPunchAge = -1f;
+    int m_ShownLives = -1;
+    int m_ShownCount;
+    float m_CountAge;
+    float[] m_HeartLossAge;
+    float[] m_HeartGainAge;
+    Vector2[] m_HeartRestPosition;
 
-    [SerializeField]
-    [Tooltip("Final score on the Game Over panel.")]
-    TMP_Text m_FinalScoreText;
+    /// <summary>
+    /// Power-up chips on screen at the moment.
+    /// </summary>
+    public int chipCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (var chip in m_Chips)
+                count += chip.rect.gameObject.activeInHierarchy ? 1 : 0;
 
-    [SerializeField]
-    [Tooltip("Best score on the Game Over panel, or a new-best message.")]
-    TMP_Text m_BestScoreText;
+            return count;
+        }
+    }
+
+    void Awake()
+    {
+        if (m_Game == null)
+            m_Game = FindAnyObjectByType<GameStateManager>();
+
+        if (m_Score == null)
+            m_Score = FindAnyObjectByType<ScoreManager>();
+
+        if (m_PowerUps == null)
+            m_PowerUps = FindAnyObjectByType<PowerUpManager>();
+
+        Build();
+    }
 
     void OnEnable()
     {
-        if (m_Score != null)
-            m_Score.changed += Refresh;
-
-        if (m_Game != null)
-            m_Game.stateChanged += OnStateChanged;
+        m_Score.changed += Refresh;
+        m_Game.stateChanged += OnStateChanged;
     }
 
     void OnDisable()
     {
-        if (m_Score != null)
-            m_Score.changed -= Refresh;
-
-        if (m_Game != null)
-            m_Game.stateChanged -= OnStateChanged;
+        m_Score.changed -= Refresh;
+        m_Game.stateChanged -= OnStateChanged;
     }
-
-    // Animation state: the score as shown while it counts, the multiplier punch, and each heart's loss.
-    float m_ShownScore;
-    float m_ScoreRate;
-    int m_ShownMultiplier = 1;
-    float m_ComboPunchAge = -1f;
-    int m_ShownLives = -1;
-    float[] m_HeartLossAge;
-    Vector2[] m_HeartRestPosition;
 
     void Start()
     {
-        if (m_Hearts != null)
+        OnStateChanged(m_Game.state);
+    }
+
+    void Build()
+    {
+        var back = UiBuilder.forest.WithAlpha(0.9f);
+        m_RoundBar = UiBuilder.NewRect("Round Bar", transform, new Vector2(0f, 1f), Vector2.one);
+        var bar = (RectTransform)m_RoundBar.transform;
+        bar.pivot = new Vector2(0.5f, 1f);
+        bar.offsetMin = new Vector2(0f, -height);
+
+        // Left: the score, and the best score to beat under it.
+        var topLeft = new Vector2(0f, 1f);
+        var score = UiBuilder.NewPanel("Score Pill", bar, topLeft, topLeft, back).Fix(topLeft, topLeft, new Vector2(k_Margin, -24f), new Vector2(330f, 138f));
+        m_ScoreText = UiBuilder.NewText("Score Text", score.transform, new Vector2(0.09f, 0.36f), new Vector2(0.95f, 0.98f), "0", 84f, Color.white, TextAlignmentOptions.Left);
+        m_BestText = UiBuilder.NewText("Round Best Text", score.transform, new Vector2(0.09f, 0.08f), new Vector2(0.95f, 0.36f), "", 36f, UiBuilder.sand, TextAlignmentOptions.Left);
+
+        // Under it: a flame, the way to the next multiplier, and the multiplier.
+        var combo = UiBuilder.NewPill("Combo Pill", bar, topLeft, topLeft, back).Fix(topLeft, topLeft, new Vector2(k_Margin, -176f), new Vector2(330f, 72f));
+        m_Combo = combo.gameObject;
+        UiBuilder.NewIcon("Flame", combo.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), "Flame", UiBuilder.lemon).Fix(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(48f, 48f));
+        var track = UiBuilder.NewPill("Combo Track", combo.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Color.white.WithAlpha(0.2f)).Fix(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(78f, 0f), new Vector2(144f, 26f));
+        m_ComboFillImage = UiBuilder.NewPill("Combo Fill", track.transform, Vector2.zero, Vector2.one, UiBuilder.lemon);
+        m_ComboFill = m_ComboFillImage.rectTransform;
+        m_ComboText = UiBuilder.NewText("Combo Text", combo.transform, new Vector2(1f, 0f), Vector2.one, "", 56f, UiBuilder.lemon, TextAlignmentOptions.Center)
+            .Fix(new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-54f, 0f), new Vector2(88f, 68f));
+
+        // Right: the hearts, beside the pause button, which the PauseMenu makes.
+        var lives = UiBuilder.NewPill("Lives Pill", bar, Vector2.one, Vector2.one, back).Fix(Vector2.one, Vector2.one, new Vector2(-k_Margin - 132f, -24f), new Vector2(276f, 112f));
+        m_Hearts = new Image[m_Score.startingLives];
+        m_HeartLossAge = new float[m_Hearts.Length];
+        m_HeartGainAge = new float[m_Hearts.Length];
+        m_HeartRestPosition = new Vector2[m_Hearts.Length];
+        for (int i = 0; i < m_Hearts.Length; i++)
         {
-            m_HeartLossAge = new float[m_Hearts.Length];
-            m_HeartRestPosition = new Vector2[m_Hearts.Length];
-            for (int i = 0; i < m_Hearts.Length; i++)
-            {
-                m_HeartLossAge[i] = -1f;
-                m_HeartRestPosition[i] = m_Hearts[i].rectTransform.anchoredPosition;
-            }
+            m_HeartRestPosition[i] = new Vector2(78f * (i - (m_Hearts.Length - 1) * 0.5f), 0f);
+            m_Hearts[i] = UiBuilder.NewIcon($"Heart {i + 1}", lives.transform, Vector2.one * 0.5f, Vector2.one * 0.5f, "Heart", UiBuilder.tomato)
+                .Fix(Vector2.one * 0.5f, Vector2.one * 0.5f, m_HeartRestPosition[i], new Vector2(68f, 68f));
+            m_HeartLossAge[i] = -1f;
+            m_HeartGainAge[i] = -1f;
         }
 
-        OnStateChanged(m_Game.state);
+        foreach (var type in m_PowerUps.types)
+        {
+            // An extra heart works at once, so it has nothing to show here.
+            if (type.powerUp != PowerUpType.ExtraHeart)
+                m_Chips.Add(NewChip(type, bar));
+        }
+
+        // The countdown, large in the middle, with what is about to happen under it.
+        m_Countdown = UiBuilder.NewRect("Countdown", transform, new Vector2(0.1f, 0.57f), new Vector2(0.9f, 0.86f));
+        m_CountdownText = UiBuilder.NewText("Countdown Text", m_Countdown.transform, new Vector2(0f, 0.28f), Vector2.one, "", 360f, UiBuilder.lemon, TextAlignmentOptions.Center).Outlined();
+        UiBuilder.NewText("Get Ready Text", m_Countdown.transform, Vector2.zero, new Vector2(1f, 0.24f), "Get ready!", 72f, Color.white, TextAlignmentOptions.Center).Outlined();
+    }
+
+    Chip NewChip(FruitType type, Transform parent)
+    {
+        var back = UiBuilder.NewImage($"Chip {type.powerUp}", parent, Vector2.one, Vector2.one, UiBuilder.forest.WithAlpha(0.9f));
+        back.sprite = UiTheme.current.circle;
+
+        // Placed by its middle, so it springs from there.
+        back.Fix(Vector2.one, Vector2.one * 0.5f, Vector2.zero, Vector2.one * k_ChipSize);
+        var disc = UiBuilder.NewImage("Disc", back.transform, Vector2.one * 0.15f, Vector2.one * 0.85f, type.color);
+        disc.sprite = UiTheme.current.circle;
+        UiBuilder.NewIcon("Icon", back.transform, Vector2.one * 0.26f, Vector2.one * 0.74f, type.icon, Color.white);
+        var ring = UiBuilder.NewImage("Ring", back.transform, Vector2.zero, Vector2.one, Color.white);
+        ring.sprite = UiTheme.current.ring;
+        ring.type = Image.Type.Filled;
+        ring.fillMethod = Image.FillMethod.Radial360;
+        ring.fillOrigin = (int)Image.Origin360.Top;
+
+        // Runs out clockwise, as a clock would.
+        ring.fillClockwise = false;
+        var group = back.gameObject.AddComponent<CanvasGroup>();
+        back.gameObject.SetActive(false);
+        return new Chip { powerUp = type.powerUp, rect = back.rectTransform, ring = ring, group = group };
     }
 
     void Update()
     {
-        // The countdown changes every frame without an event, so it is polled here.
-        if (m_CountdownText != null && IsCountingDown(m_Game.state))
-            m_CountdownText.text = Mathf.CeilToInt(Mathf.Max(0.01f, m_Game.countdownRemaining)).ToString();
+        AnimateCountdown();
+        if (!m_RoundBar.activeSelf)
+            return;
 
         AnimateScore();
         AnimateCombo();
         AnimateHearts();
+        UpdateChips();
+    }
+
+    // Each number springs in and fades a little before the next.
+    void AnimateCountdown()
+    {
+        if (!m_Countdown.activeSelf)
+            return;
+
+        // The countdown changes every frame without an event, so it is polled here.
+        int count = Mathf.CeilToInt(Mathf.Max(0.01f, m_Game.countdownRemaining));
+        m_CountAge += Time.deltaTime;
+        if (count != m_ShownCount)
+        {
+            m_ShownCount = count;
+            m_CountAge = 0f;
+            m_CountdownText.text = count.ToString();
+        }
+
+        m_CountdownText.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(0.5f, 1f, UiBuilder.Spring(m_CountAge / 0.25f));
+        m_CountdownText.alpha = 1f - 0.7f * Mathf.Clamp01((m_CountAge - 0.65f) / 0.35f);
     }
 
     void AnimateScore()
     {
-        if (m_Score == null || m_ScoreText == null)
-            return;
-
         int target = m_Score.score;
         if (Mathf.Approximately(m_ShownScore, target))
             return;
@@ -137,10 +246,12 @@ public class GameHUD : MonoBehaviour
         m_ScoreText.text = Mathf.RoundToInt(m_ShownScore).ToString();
     }
 
-    // A short swell when the multiplier goes up, so the change is noticed.
+    // The bar glides to the new length, and the multiplier swells when it goes up, so the change is noticed.
     void AnimateCombo()
     {
-        if (m_ComboPunchAge < 0f || m_ComboText == null)
+        m_ShownProgress = Mathf.MoveTowards(m_ShownProgress, m_Score.comboProgress, Time.deltaTime * 4f);
+        m_ComboFill.anchorMax = new Vector2(Mathf.Lerp(0.18f, 1f, m_ShownProgress), 1f);
+        if (m_ComboPunchAge < 0f)
             return;
 
         m_ComboPunchAge += Time.deltaTime;
@@ -150,20 +261,26 @@ public class GameHUD : MonoBehaviour
             m_ComboPunchAge = -1f;
     }
 
-    // A lost heart shakes and shrinks, then dims to show the life is gone.
+    // A lost heart shakes and shrinks, then dims to show the life is gone. One given back springs in.
     void AnimateHearts()
     {
-        if (m_HeartLossAge == null)
-            return;
-
         for (int i = 0; i < m_Hearts.Length; i++)
         {
+            var rect = m_Hearts[i].rectTransform;
+            if (m_HeartGainAge[i] >= 0f)
+            {
+                m_HeartGainAge[i] += Time.deltaTime;
+                float gain = Mathf.Clamp01(m_HeartGainAge[i] / 0.4f);
+                rect.localScale = Vector3.one * Mathf.LerpUnclamped(0.2f, 1f, UiBuilder.Spring(gain));
+                if (gain >= 1f)
+                    m_HeartGainAge[i] = -1f;
+            }
+
             if (m_HeartLossAge[i] < 0f)
                 continue;
 
             m_HeartLossAge[i] += Time.deltaTime;
             float t = Mathf.Clamp01(m_HeartLossAge[i] / Mathf.Max(0.01f, m_HeartLossSeconds));
-            var rect = m_Hearts[i].rectTransform;
             rect.anchoredPosition = m_HeartRestPosition[i] + Vector2.right * (Mathf.Sin(m_HeartLossAge[i] * 60f) * 12f * (1f - t));
             rect.localScale = Vector3.one * Mathf.Lerp(1f, 0.7f, t);
             if (t >= 1f)
@@ -179,106 +296,114 @@ public class GameHUD : MonoBehaviour
         var rect = m_Hearts[index].rectTransform;
         rect.anchoredPosition = m_HeartRestPosition[index];
         rect.localScale = Vector3.one;
-        var color = m_Hearts[index].color;
-        color.a = full ? 1f : m_LostHeartAlpha;
-        m_Hearts[index].color = color;
+        m_Hearts[index].color = full ? UiBuilder.tomato : Color.white.WithAlpha(m_LostHeartAlpha);
+    }
+
+    // The chips stand in a row under the hearts, the first at the right.
+    void UpdateChips()
+    {
+        int place = 0;
+        foreach (var chip in m_Chips)
+        {
+            bool active = m_PowerUps.IsActive(chip.powerUp);
+            if (active != chip.rect.gameObject.activeSelf)
+            {
+                chip.rect.gameObject.SetActive(active);
+                chip.age = 0f;
+            }
+
+            if (!active)
+                continue;
+
+            chip.age += Time.deltaTime;
+            chip.rect.anchoredPosition = new Vector2(-k_Margin - k_ChipSize * 0.5f - place * (k_ChipSize + k_ChipGap), -160f - k_ChipSize * 0.5f);
+            chip.rect.localScale = Vector3.one * Mathf.LerpUnclamped(0.3f, 1f, UiBuilder.Spring(chip.age / 0.3f));
+            place++;
+
+            // The shield has no time limit, so its ring stays whole.
+            float duration = m_PowerUps.Duration(chip.powerUp);
+            float remaining = m_PowerUps.Remaining(chip.powerUp);
+            chip.ring.fillAmount = duration > 0f ? remaining / duration : 1f;
+            bool ending = duration > 0f && remaining < m_ChipWarningSeconds;
+            chip.group.alpha = ending ? 0.65f + 0.35f * Mathf.Cos(remaining * Mathf.PI * 4f) : 1f;
+        }
     }
 
     void OnStateChanged(GameStateManager.GameState state)
     {
-        bool inRound = state == GameStateManager.GameState.Countdown ||
-            state == GameStateManager.GameState.Playing ||
-            state == GameStateManager.GameState.Paused ||
-            state == GameStateManager.GameState.Resuming;
+        m_RoundBar.SetActive(GameStateManager.IsInRound(state));
 
-        if (m_RoundBar != null)
-            m_RoundBar.SetActive(inRound);
-
-        if (m_CountdownText != null)
-            m_CountdownText.gameObject.SetActive(IsCountingDown(state));
-
-        if (m_GameOverPanel != null)
-            m_GameOverPanel.SetActive(state == GameStateManager.GameState.GameOver);
+        // The 3-2-1 before a round and the one after a pause look the same.
+        bool counting = state == GameStateManager.GameState.Countdown || state == GameStateManager.GameState.Resuming;
+        m_Countdown.SetActive(counting);
+        m_ShownCount = 0;
 
         // A new round starts from a clean bar rather than counting down from the last score.
-        if (state == GameStateManager.GameState.Countdown && m_Score != null)
+        if (state == GameStateManager.GameState.Countdown)
         {
             m_ShownScore = m_Score.score;
-            if (m_ScoreText != null)
-                m_ScoreText.text = m_Score.score.ToString();
+            m_ScoreText.text = m_Score.score.ToString();
+            m_ShownProgress = 0f;
         }
 
         Refresh();
     }
 
-    // The 3-2-1 before a round and the one after a pause look the same.
-    static bool IsCountingDown(GameStateManager.GameState state)
-    {
-        return state == GameStateManager.GameState.Countdown || state == GameStateManager.GameState.Resuming;
-    }
-
     void Refresh()
     {
-        if (m_Score == null)
-            return;
-
         // The score text itself counts toward the new score in Update.
         m_ScoreRate = Mathf.Abs(m_Score.score - m_ShownScore) / Mathf.Max(0.01f, m_ScoreCountSeconds);
+        bool newBest = m_Score.isNewHighScore && m_Score.highScoreAtRoundStart > 0;
+        m_BestText.text = newBest ? "New best!" : m_Score.highScoreAtRoundStart > 0 ? $"Best {m_Score.highScoreAtRoundStart}" : "First round";
+        m_BestText.color = newBest ? UiBuilder.lemon : UiBuilder.sand;
 
-        if (m_ComboText != null)
+        int multiplier = m_Score.multiplier;
+        m_Combo.SetActive(m_Score.streak > 0);
+        m_ComboText.text = multiplier > 1 ? $"×{multiplier}" : "";
+        m_ComboFillImage.color = m_Score.comboProgress >= 1f ? UiBuilder.tomato : UiBuilder.lemon;
+        if (multiplier > m_ShownMultiplier)
         {
-            int multiplier = m_Score.multiplier;
-            m_ComboText.text = multiplier > 1 ? $"×{multiplier}" : "";
-            if (multiplier > m_ShownMultiplier && multiplier > 1)
-                m_ComboPunchAge = 0f;
-
-            if (multiplier == 1 || m_ComboPunchAge < 0f)
-                m_ComboText.rectTransform.localScale = Vector3.one;
-
-            m_ShownMultiplier = multiplier;
+            // Full to the end and on from the start.
+            m_ComboPunchAge = 0f;
+            m_ShownProgress = 0f;
         }
 
-        if (m_Hearts != null && m_HeartLossAge != null)
+        if (multiplier == 1 || m_ComboPunchAge < 0f)
+            m_ComboText.rectTransform.localScale = Vector3.one;
+
+        m_ShownMultiplier = multiplier;
+        RefreshHearts();
+    }
+
+    void RefreshHearts()
+    {
+        int lives = m_Score.lives;
+        bool inRound = m_Game.state == GameStateManager.GameState.Playing;
+        for (int i = 0; i < m_Hearts.Length; i++)
         {
-            int lives = m_Score.lives;
-            for (int i = 0; i < m_Hearts.Length; i++)
+            bool full = i < lives;
+            if (!full && m_ShownLives >= 0 && i < m_ShownLives)
             {
-                bool full = i < lives;
-                bool justLost = !full && m_ShownLives >= 0 && i < m_ShownLives;
-                if (justLost)
-                {
-                    // Shown full while it shakes; AnimateHearts dims it at the end.
-                    m_HeartLossAge[i] = 0f;
-                    var color = m_Hearts[i].color;
-                    color.a = 1f;
-                    m_Hearts[i].color = color;
-                }
-                else if (m_HeartLossAge[i] < 0f)
-                {
-                    SetHeartAtRest(i, full);
-                }
-                else if (full)
-                {
-                    // Lives refilled mid-shake, for a new round.
-                    m_HeartLossAge[i] = -1f;
-                    SetHeartAtRest(i, true);
-                }
+                // Shown full while it shakes; AnimateHearts dims it at the end.
+                m_HeartLossAge[i] = 0f;
+                m_HeartGainAge[i] = -1f;
+                m_Hearts[i].color = UiBuilder.tomato;
             }
-
-            m_ShownLives = lives;
+            else if (full && inRound && m_ShownLives >= 0 && i >= m_ShownLives)
+            {
+                m_HeartLossAge[i] = -1f;
+                SetHeartAtRest(i, true);
+                m_HeartGainAge[i] = 0f;
+            }
+            else if (full || m_HeartLossAge[i] < 0f)
+            {
+                // At rest, or refilled mid-shake for a new round.
+                m_HeartLossAge[i] = -1f;
+                if (m_HeartGainAge[i] < 0f)
+                    SetHeartAtRest(i, full);
+            }
         }
 
-        if (m_FinalScoreText != null)
-            m_FinalScoreText.text = m_Score.score.ToString();
-
-        if (m_BestScoreText != null)
-            m_BestScoreText.text = m_Score.isNewHighScore ? "New best!" : $"Best {m_Score.highScore}";
-
-        if (m_StatsText != null)
-        {
-            // The clock of the round stops while it is paused, so this is the time actually played.
-            int seconds = m_Spawner != null ? Mathf.FloorToInt(m_Spawner.playTime) : 0;
-            m_StatsText.text = $"{m_Score.caughtCount} caught · best streak {m_Score.bestStreak} · {seconds / 60}:{seconds % 60:00}";
-        }
+        m_ShownLives = lives;
     }
 }

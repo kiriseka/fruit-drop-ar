@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>
 /// Short texts that show what a catch was worth: "+20" rising from the basket and fading, red for fruit to
-/// avoid, and a call-out under the score bar when the multiplier goes up or a Fruit Rush starts.
+/// avoid, and a call-out under the HUD for a new multiplier, a Fruit Rush, a power-up, or a new best score.
 /// The texts are reused rather than created for every catch. Put this on the object that holds the rest of
 /// the HUD; it builds its texts there.
 /// </summary>
@@ -38,6 +38,10 @@ public class ScorePopups : MonoBehaviour
     PowerUpManager m_PowerUps;
 
     [SerializeField]
+    [Tooltip("Reports the start of a round. Found in the scene when left empty.")]
+    GameStateManager m_Game;
+
+    [SerializeField]
     [Tooltip("Colour of the points that fruit to avoid takes away.")]
     Color m_LossColor = new Color(0.90f, 0.22f, 0.21f, 1f);
 
@@ -54,6 +58,7 @@ public class ScorePopups : MonoBehaviour
     RectTransform m_Rect;
     Camera m_Camera;
     int m_LastMultiplier = 1;
+    bool m_HadNewBest;
 
     /// <summary>
     /// Called with the text each time a points text or a call-out appears.
@@ -75,13 +80,14 @@ public class ScorePopups : MonoBehaviour
         if (m_PowerUps == null)
             m_PowerUps = FindAnyObjectByType<PowerUpManager>();
 
-        // Under the score bar, which ends 370 units below the top of the safe area.
+        if (m_Game == null)
+            m_Game = FindAnyObjectByType<GameStateManager>();
+
         var callout = UiBuilder.NewText("Combo Callout", transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), "", 96f, UiBuilder.lemon, TextAlignmentOptions.Center);
         callout.rectTransform.pivot = new Vector2(0.5f, 1f);
         callout.rectTransform.sizeDelta = new Vector2(760f, 150f);
-        callout.outlineWidth = 0.2f;
-        callout.outlineColor = UiBuilder.forest;
-        m_Callout = new Popup { text = callout, start = new Vector2(0f, -400f), lifetime = 1.1f, rise = 40f };
+        callout.Outlined();
+        m_Callout = new Popup { text = callout, start = new Vector2(0f, -GameHUD.height - 50f), lifetime = 1.1f, rise = 40f };
         callout.gameObject.SetActive(false);
     }
 
@@ -92,6 +98,9 @@ public class ScorePopups : MonoBehaviour
 
         if (m_PowerUps != null)
             m_PowerUps.activated += OnPowerUp;
+
+        if (m_Game != null)
+            m_Game.stateChanged += OnStateChanged;
 
         if (m_Score == null)
             return;
@@ -108,6 +117,9 @@ public class ScorePopups : MonoBehaviour
 
         if (m_PowerUps != null)
             m_PowerUps.activated -= OnPowerUp;
+
+        if (m_Game != null)
+            m_Game.stateChanged -= OnStateChanged;
 
         if (m_Score == null)
             return;
@@ -144,6 +156,21 @@ public class ScorePopups : MonoBehaviour
             CallOut($"Combo ×{multiplier}");
 
         m_LastMultiplier = multiplier;
+
+        // The moment the old best is beaten. A first round has nothing to beat.
+        bool newBest = m_Score.isNewHighScore && m_Score.highScoreAtRoundStart > 0;
+        if (newBest && !m_HadNewBest)
+            CallOut("New best!");
+
+        m_HadNewBest = newBest;
+    }
+
+    void OnStateChanged(GameStateManager.GameState state)
+    {
+        if (state == GameStateManager.GameState.Playing)
+            CallOut("Go!");
+        else if (state == GameStateManager.GameState.GameOver)
+            Hide(m_Callout);
     }
 
     void OnPowerUp(FruitType type)
@@ -180,6 +207,12 @@ public class ScorePopups : MonoBehaviour
         shown?.Invoke(popup.text.text);
     }
 
+    static void Hide(Popup popup)
+    {
+        popup.age = -1f;
+        popup.text.gameObject.SetActive(false);
+    }
+
     Popup GetFreePopup()
     {
         foreach (var popup in m_Popups)
@@ -190,20 +223,19 @@ public class ScorePopups : MonoBehaviour
 
         var text = UiBuilder.NewText("Score Popup", transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), "", 84f, UiBuilder.lemon, TextAlignmentOptions.Center);
         text.rectTransform.sizeDelta = new Vector2(460f, 210f);
-        text.outlineWidth = 0.2f;
-        text.outlineColor = UiBuilder.forest;
+        text.Outlined();
         var created = new Popup { text = text, lifetime = m_Lifetime, rise = m_Rise };
         m_Popups.Add(created);
         return created;
     }
 
     // Just above the basket on screen, in this panel's units, but never so high that the text would rise into
-    // the score bar or the combo call-out under it (together 560 units from the top). Off screen, the middle
+    // the HUD or the call-out under it. Off screen, the middle
     // of the lower half.
     Vector2 BasketPosition()
     {
         var position = BasketScreenPosition();
-        float highest = m_Rect.rect.height * 0.5f - 560f - m_Rise;
+        float highest = m_Rect.rect.height * 0.5f - (GameHUD.height + 190f) - m_Rise;
         position.y = Mathf.Min(position.y, highest);
         return position;
     }
@@ -241,8 +273,7 @@ public class ScorePopups : MonoBehaviour
         float t = popup.age / popup.lifetime;
         if (t >= 1f)
         {
-            popup.age = -1f;
-            popup.text.gameObject.SetActive(false);
+            Hide(popup);
             return;
         }
 

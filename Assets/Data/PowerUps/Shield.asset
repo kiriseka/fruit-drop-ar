@@ -23,3 +23,4 @@ MonoBehaviour:
   m_IsHazard: 0
   m_PowerUp: 4
   m_Icon: Shield
+  m_Picture: {fileID: 21300000, guid: 8c18ccdd57e6a934c83acd54503356f1, type: 3}
