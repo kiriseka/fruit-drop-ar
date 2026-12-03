@@ -2,16 +2,17 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// The player's settings: sound and vibration, each on or off, kept on the phone between sessions.
-/// Both start on.
+/// The player's settings: sound, music and vibration, each on or off, kept on the phone between sessions.
+/// All start on.
 /// </summary>
 public static class GameSettings
 {
     const string k_SoundKey = "FruitDropAR.SoundOn";
+    const string k_MusicKey = "FruitDropAR.MusicOn";
     const string k_VibrationKey = "FruitDropAR.VibrationOn";
 
     /// <summary>
-    /// Called after either setting changes.
+    /// Called after a setting changes.
     /// </summary>
     public static event Action changed;
 
@@ -22,6 +23,15 @@ public static class GameSettings
     {
         get => PlayerPrefs.GetInt(k_SoundKey, 1) != 0;
         set => Set(k_SoundKey, soundOn, value);
+    }
+
+    /// <summary>
+    /// Whether the game plays music. Without sound there is no music either, whatever this says.
+    /// </summary>
+    public static bool musicOn
+    {
+        get => PlayerPrefs.GetInt(k_MusicKey, 1) != 0;
+        set => Set(k_MusicKey, musicOn, value);
     }
 
     /// <summary>

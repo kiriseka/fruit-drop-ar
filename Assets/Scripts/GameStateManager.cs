@@ -1,7 +1,6 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
 
 /// <summary>
 /// Runs the flow of the game: scanning the room, waiting for the player to start, a 3-2-1 countdown, the round,
@@ -37,10 +36,6 @@ public class GameStateManager : MonoBehaviour
     [SerializeField]
     [Tooltip("Keeps the score and lives. Losing the last life ends the round.")]
     ScoreManager m_Score;
-
-    [SerializeField]
-    [Tooltip("Shown while the game is ready; starts a round when pressed.")]
-    Button m_StartButton;
 
     [SerializeField]
     [Tooltip("Seconds of 3-2-1 countdown before fruit starts to fall.")]
@@ -104,18 +99,12 @@ public class GameStateManager : MonoBehaviour
 
     void OnEnable()
     {
-        if (m_StartButton != null)
-            m_StartButton.onClick.AddListener(StartRound);
-
         if (m_Score != null)
             m_Score.outOfLives += OnOutOfLives;
     }
 
     void OnDisable()
     {
-        if (m_StartButton != null)
-            m_StartButton.onClick.RemoveListener(StartRound);
-
         if (m_Score != null)
             m_Score.outOfLives -= OnOutOfLives;
     }
@@ -123,7 +112,6 @@ public class GameStateManager : MonoBehaviour
     void Start()
     {
         m_State = GameState.Scanning;
-        UpdateButtons();
         UpdateScreenSleep();
     }
 
@@ -339,9 +327,17 @@ public class GameStateManager : MonoBehaviour
 
     void OnBackPressed()
     {
+        // A screen that is open over the others goes first.
+        if (BackStack.CloseTop())
+            return;
+
         if (m_PausedByPlayer)
         {
             ResumeByPlayer();
+        }
+        else if (m_State == GameState.GameOver)
+        {
+            GoHome();
         }
         else if (IsInRound(m_State))
         {
@@ -427,14 +423,7 @@ public class GameStateManager : MonoBehaviour
 
         Debug.Log($"[GameStateManager] {m_State} -> {state}");
         m_State = state;
-        UpdateButtons();
         UpdateScreenSleep();
         stateChanged?.Invoke(state);
-    }
-
-    void UpdateButtons()
-    {
-        if (m_StartButton != null)
-            m_StartButton.gameObject.SetActive(m_State == GameState.Ready);
     }
 }

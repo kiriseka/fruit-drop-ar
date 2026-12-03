@@ -11,10 +11,10 @@ using Object = UnityEngine.Object;
 /// </summary>
 public static partial class SimTestDriver
 {
-    const string k_NewScenarios = "pointer,rush,catch-feel,power-ups";
+    const string k_NewScenarios = "pointer,rush,catch-feel,power-ups,home-flow,settings,problem-screens";
 
     // Played on a Game view the size of the Realme 7.
-    static readonly string[] k_PortraitScenarios = { "portrait", "screens", "human-round", "pointer", "rush", "catch-feel", "power-ups" };
+    static readonly string[] k_PortraitScenarios = { "portrait", "screens", "human-round", "pointer", "rush", "catch-feel", "power-ups", "home-flow", "settings", "problem-screens" };
 
     // Played with everything the game has. Every other scenario leaves out what would change a planned round.
     static readonly string[] k_FullGameScenarios = { "human-round", "rush", "catch-feel" };
@@ -29,6 +29,9 @@ public static partial class SimTestDriver
             "rush" => Rush(),
             "catch-feel" => CatchFeel(),
             "power-ups" => PowerUps(),
+            "home-flow" => HomeFlow(),
+            "settings" => SettingsScreen(),
+            "problem-screens" => ProblemScreens(),
             _ => null,
         };
     }
@@ -554,5 +557,217 @@ public static partial class SimTestDriver
         Log($"Slow time: lasted {slowEnded - slowStarted - paused:F2} s of play (6), fruit at {slowSpeed:F2} m/s then {fullSpeed:F2} m/s, round clock moved {roundDuring:F2} s in {playDuring:F2} s: " +
             Check(Mathf.Abs(slowEnded - slowStarted - paused - 6f) < 0.15f && Mathf.Abs(slowSpeed / fullSpeed - 0.5f) < 0.06f && Mathf.Abs(roundDuring / playDuring - 0.5f) < 0.02f));
         Log($"Fruit: {string.Join(", ", results)}");
+    }
+
+    static IEnumerator<float> PressBack()
+    {
+        QueueEscape(true);
+        yield return 0.1f;
+        QueueEscape(false);
+        yield return 0.3f;
+    }
+
+    // Presses a button the way a finger would: only if a tap on it would reach it.
+    static bool Tap(string name)
+    {
+        var button = FindButton(name);
+        if (button == null || !button.isActiveAndEnabled || !CanTap(button))
+        {
+            Log($"FAIL: a tap on {name} does not reach it");
+            return false;
+        }
+
+        button.onClick.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// V2.0 step 6: every way through the screens. Scanning guide, How to play from home, Play, pause, home with its
+    /// question, Game Over and home from there, and the back key on each.
+    /// </summary>
+    static IEnumerator<float> HomeFlow()
+    {
+        var follower = Object.FindAnyObjectByType<FloorBasketFollower>();
+        var game = Object.FindAnyObjectByType<GameStateManager>();
+        var spawner = Object.FindAnyObjectByType<FruitSpawner>();
+        var home = Object.FindAnyObjectByType<StartScreen>();
+        var help = Object.FindAnyObjectByType<HowToPlayPanel>();
+        var pause = Object.FindAnyObjectByType<PauseMenu>();
+        var over = Object.FindAnyObjectByType<GameOverScreen>();
+        ARStatusText.showDebugInEditor = false;
+        yield return 0.5f;
+        Log($"Scanning: home shown {home.isShowing}, guide \"{HudText("Guide Text")}\", progress {home.scanProgress:F2}, Play shown {FindActive("Start Button")}: " +
+            Check(home.isShowing && FindActive("Scan Guide") && !FindActive("Start Button")));
+        Capture("home-scanning");
+        float before = home.scanProgress;
+        var wait = WaitForPlaneFloor(follower);
+        while (wait.MoveNext())
+            yield return wait.Current;
+
+        float highest = 0f;
+        var scan = ScanRoom(10f);
+        while (scan.MoveNext())
+        {
+            highest = Mathf.Max(highest, home.scanProgress);
+            yield return scan.Current;
+        }
+
+        float readyWait = Time.time;
+        while (game.state != GameStateManager.GameState.Ready && Time.time - readyWait < 10f)
+            yield return 0.25f;
+
+        LookAt(follower.basket.transform.position);
+        yield return 1f;
+        Log($"Progress went from {before:F2} to {highest:F2}; {game.state}, Play shown {FindActive("Start Button")}: {Check(highest > before && FindActive("Start Button") && !FindActive("Scan Guide"))}");
+        Capture("home-ready");
+        yield return 0.3f;
+
+        // How to play, every page.
+        Tap("How To Button");
+        for (int i = 0; i < help.pageCount; i++)
+        {
+            yield return 0.8f;
+            Capture($"howto-{i + 1}");
+            yield return 0.2f;
+            if (i < help.pageCount - 1)
+                Tap("Next Button");
+        }
+
+        Log($"How to play: page {help.page + 1} of {help.pageCount}, back pages {BackStack.count}: {Check(help.isShowing && help.page == 3 && BackStack.count == 1)}");
+        Tap("Got It Button");
+        yield return 0.3f;
+        Tap("How To Button");
+        yield return 0.3f;
+        var back = PressBack();
+        while (back.MoveNext())
+            yield return back.Current;
+
+        Log($"Opened again and closed with back: shown {help.isShowing}, still {game.state}: {Check(!help.isShowing && game.state == GameStateManager.GameState.Ready)}");
+
+        // A round, paused; back answers the question with no; then home.
+        Tap("Start Button");
+        var countdown = WaitForPlaying(game);
+        while (countdown.MoveNext())
+            yield return countdown.Current;
+
+        Log($"Play: {game.state}, home shown {home.isShowing}: {Check(game.state == GameStateManager.GameState.Playing && !home.isShowing)}");
+        yield return 1f;
+        Tap("Pause Button");
+        yield return 0.5f;
+        Capture("pause");
+        yield return 0.2f;
+        Tap("Home Button Pause");
+        yield return 0.5f;
+        bool asked = pause.isAsking;
+        Capture("confirm");
+        yield return 0.2f;
+        back = PressBack();
+        while (back.MoveNext())
+            yield return back.Current;
+
+        Log($"Home from the pause menu asks {asked}; back closes only the question: {Check(asked && !pause.isAsking && pause.isShowing && game.isPausedByPlayer)}");
+        Tap("Home Button Pause");
+        yield return 0.3f;
+        Tap("Confirm Yes Button");
+        yield return 0.6f;
+        Log($"Yes: {game.state}, home shown {home.isShowing}, menu {pause.isShowing}, fruit left {spawner.activeFruit.Count}, held {spawner.isPaused}: " +
+            Check(game.state == GameStateManager.GameState.Ready && home.isShowing && !pause.isShowing && spawner.activeFruit.Count == 0 && !spawner.isPaused));
+
+        // A round to its end, and home from there with the button, then once more with back.
+        for (int i = 0; i < 2; i++)
+        {
+            Tap("Start Button");
+            countdown = WaitForPlaying(game);
+            while (countdown.MoveNext())
+                yield return countdown.Current;
+
+            simCamera.rotation = Quaternion.Euler(89f, simCamera.eulerAngles.y, 0f);
+            float start = Time.time;
+            while (game.state == GameStateManager.GameState.Playing && Time.time - start < 40f)
+                yield return 0.1f;
+
+            yield return 2.5f;
+            bool shown = over.isShowing;
+            LookAt(follower.basket.transform.position);
+            if (i == 0)
+            {
+                Capture("gameover-nothing");
+                yield return 0.2f;
+                Tap("Home Button");
+            }
+            else
+            {
+                back = PressBack();
+                while (back.MoveNext())
+                    yield return back.Current;
+            }
+
+            yield return 0.8f;
+            Log($"Game Over shown {shown}, home with {(i == 0 ? "the button" : "back")}: {game.state}, home shown {home.isShowing}: {Check(shown && !over.isShowing && home.isShowing && game.state == GameStateManager.GameState.Ready)}");
+        }
+    }
+
+    /// <summary>
+    /// V2.0 step 6: the settings from the home screen. Each switch changes its setting and no other.
+    /// </summary>
+    static IEnumerator<float> SettingsScreen()
+    {
+        var panel = Object.FindAnyObjectByType<SettingsPanel>();
+        ARStatusText.showDebugInEditor = false;
+        bool music = GameSettings.musicOn, sound = GameSettings.soundOn, vibration = GameSettings.vibrationOn;
+        GameSettings.musicOn = GameSettings.soundOn = GameSettings.vibrationOn = true;
+        yield return 0.5f;
+        Tap("Settings Button");
+        yield return 0.5f;
+        Capture("settings-on");
+        yield return 0.2f;
+        string State() => $"{HudText("Music State")}/{HudText("Sound State")}/{HudText("Vibration State")} {GameSettings.musicOn}/{GameSettings.soundOn}/{GameSettings.vibrationOn}";
+        Log($"Open: {State()}: {Check(State() == "On/On/On True/True/True")}");
+        Tap("Music Button");
+        yield return 0.3f;
+        Log($"Music tapped: {State()}, listener volume {AudioListener.volume:F0}: {Check(State() == "Off/On/On False/True/True" && AudioListener.volume == 1f)}");
+        Tap("Vibration Button");
+        yield return 0.3f;
+        Log($"Vibration tapped: {State()}: {Check(State() == "Off/On/Off False/True/False")}");
+        Tap("Sound Button");
+        yield return 0.3f;
+        Log($"Sound tapped: {State()}, listener volume {AudioListener.volume:F0}: {Check(State() == "Off/Off/Off False/False/False" && AudioListener.volume == 0f)}");
+        Capture("settings-off");
+        yield return 0.2f;
+        Tap("Settings Done Button");
+        yield return 0.2f;
+        Log($"Done: shown {panel.isShowing}, for back to close {BackStack.count}: {Check(!panel.isShowing && BackStack.count == 0)}");
+        GameSettings.musicOn = music;
+        GameSettings.soundOn = sound;
+        GameSettings.vibrationOn = vibration;
+    }
+
+    /// <summary>
+    /// V2.0 step 6: the screens for a phone that cannot play yet, which the simulation can only pretend to be.
+    /// </summary>
+    static IEnumerator<float> ProblemScreens()
+    {
+        var screen = Object.FindAnyObjectByType<ProblemScreen>();
+        ARStatusText.showDebugInEditor = false;
+        yield return 2.5f;
+        Log($"Nothing wrong: {screen.shown}: {Check(screen.shown == ProblemScreen.Problem.None)}");
+        foreach (ProblemScreen.Problem problem in Enum.GetValues(typeof(ProblemScreen.Problem)))
+        {
+            if (problem == ProblemScreen.Problem.None)
+                continue;
+
+            screen.simulated = problem;
+            yield return 0.5f;
+            Capture($"problem-{problem}");
+            yield return 0.2f;
+            bool hasButton = FindActive("Problem Button");
+            bool coversHome = !CanTap(FindButton("Settings Button"));
+            Log($"{problem}: \"{HudText("Problem Title")}\", button {(hasButton ? $"\"{HudText("Problem Label")}\", a tap reaches it {CanTap(FindButton("Problem Button"))}" : "none")}, covers the home screen {coversHome}: " +
+                Check(screen.shown == problem && coversHome && hasButton == (problem != ProblemScreen.Problem.ArNotSupported)));
+        }
+
+        screen.simulated = ProblemScreen.Problem.None;
+        yield return 0.3f;
+        Log($"Solved: {screen.shown}, a tap on Settings reaches it {CanTap(FindButton("Settings Button"))}: {Check(screen.shown == ProblemScreen.Problem.None && CanTap(FindButton("Settings Button")))}");
     }
 }

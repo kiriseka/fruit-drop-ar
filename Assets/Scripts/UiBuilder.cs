@@ -207,7 +207,6 @@ public static class UiBuilder
     public static Button NewButton(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, string label, Color fill, Color labelColor, float maxSize, UnityAction onClick, string icon = null)
     {
         var button = NewButtonBase(name, parent, anchorMin, anchorMax, fill, onClick, out var face);
-        float labelStart = 0.06f;
         if (icon != null)
         {
             // The icon's box is as wide as the button is high, at the left end.
@@ -215,10 +214,13 @@ public static class UiBuilder
             image.rectTransform.pivot = new Vector2(0f, 0.5f);
             image.rectTransform.offsetMin = new Vector2(44f, image.rectTransform.offsetMin.y);
             image.rectTransform.offsetMax = new Vector2(124f, image.rectTransform.offsetMax.y);
-            labelStart = 0.2f;
         }
 
-        NewText(LabelName(name), face, new Vector2(labelStart, 0.1f), new Vector2(1f - (icon != null ? 0.1f : 0.06f), 0.9f), label, maxSize, labelColor, TextAlignmentOptions.Center);
+        var text = NewText(LabelName(name), face, new Vector2(0f, 0.1f), new Vector2(1f, 0.9f), label, maxSize, labelColor, TextAlignmentOptions.Center);
+
+        // Clear of the icon, and of the round ends.
+        text.rectTransform.offsetMin = new Vector2(icon != null ? 140f : 36f, text.rectTransform.offsetMin.y);
+        text.rectTransform.offsetMax = new Vector2(icon != null ? -48f : -36f, text.rectTransform.offsetMax.y);
         return button;
     }
 

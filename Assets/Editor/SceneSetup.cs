@@ -44,11 +44,15 @@ public static class SceneSetup
         Remove("Round Bar");
         Remove("Countdown Text");
         Remove("Game Over Panel");
+        Remove("Start Button");
         if (Find("Status Canvas").TryGetComponent<ARStatusText>(out var oldStatus))
             UnityEngine.Object.DestroyImmediate(oldStatus);
 
         Ensure<ARStatusText>(safeArea);
         Ensure<GameOverScreen>(safeArea);
+        Ensure<SettingsPanel>(safeArea);
+        Ensure<ProblemScreen>(safeArea);
+        SetReference(safeArea.GetComponent<HowToPlayPanel>(), "m_BasketPicture", AssetDatabase.LoadAssetAtPath<Sprite>($"{PictureRenderer.folder}/Basket.png"));
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);

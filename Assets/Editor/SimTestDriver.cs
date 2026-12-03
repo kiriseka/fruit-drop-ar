@@ -1568,10 +1568,17 @@ public static partial class SimTestDriver
 
         var startButton = FindButton("Start Button");
         var gotIt = FindButton("Got It Button");
-        Log($"With the panel up: game {game.state}, a tap on Start reaches it {CanTap(startButton)}, a tap on Got it reaches it {CanTap(gotIt)}");
+        Log($"With the panel up: game {game.state}, a tap on Start reaches it {CanTap(startButton)}, page {panel.page + 1} of {panel.pageCount}, a tap on Next reaches it {CanTap(FindButton("Next Button"))}");
         ScreenCapture.CaptureScreenshot(Path.GetFullPath("Temp/SimTest-onboarding.png"));
         yield return 0.5f;
 
+        for (int i = 1; i < panel.pageCount; i++)
+        {
+            FindButton("Next Button").onClick.Invoke();
+            yield return 0.2f;
+        }
+
+        Log($"After Next three times: page {panel.page + 1}, a tap on Got it reaches it {CanTap(gotIt)}");
         gotIt.onClick.Invoke();
         yield return 0.3f;
         Log($"After Got it: panel shown {panel.isShowing}, read flag {PlayerPrefs.GetInt(k_SeenHowToPlayKey, 0)}, a tap on Start reaches it {CanTap(startButton)}");
@@ -1760,7 +1767,7 @@ public static partial class SimTestDriver
         yield return 0.3f;
         FindButton("Pause Button").onClick.Invoke();
         yield return 0.3f;
-        CheckLayout("paused", safe, "Pause Card", "Pause Title", "Resume Button", "Restart Button Pause", "Sound Button", "Vibration Button");
+        CheckLayout("paused", safe, "Pause Title", "Pause Score Text", "Resume Button", "Restart Button Pause", "Pause Settings Button", "Home Button Pause");
         ScreenCapture.CaptureScreenshot(Path.GetFullPath("Temp/SimTest-portrait-6-paused.png"));
         yield return 0.3f;
         FindButton("Resume Button").onClick.Invoke();
@@ -1995,13 +2002,17 @@ public static partial class SimTestDriver
         Log($"Pause button: {game.state}, paused by the player {game.isPausedByPlayer}, menu shown {menu.isShowing}, pause button shown {FindActive("Pause Button")}, " +
             $"fruit moved {(falling != null ? Mathf.Abs(falling.transform.position.y - heldY) : -1f):F4} m in 2 s, hint \"{Hint()}\"");
         Log($"  taps reach Resume {CanTap(FindButton("Resume Button"))}, Restart {CanTap(FindButton("Restart Button Pause"))}, " +
-            $"Sound {CanTap(FindButton("Sound Button"))}, Vibration {CanTap(FindButton("Vibration Button"))}");
+            $"Settings {CanTap(FindButton("Pause Settings Button"))}, Home {CanTap(FindButton("Home Button Pause"))}");
 
+        FindButton("Pause Settings Button").onClick.Invoke();
+        yield return 0.4f;
+        Log($"  settings open: taps reach Sound {CanTap(FindButton("Sound Button"))}, Vibration {CanTap(FindButton("Vibration Button"))}, Done {CanTap(FindButton("Settings Done Button"))}");
         FindButton("Sound Button").onClick.Invoke();
         FindButton("Vibration Button").onClick.Invoke();
         yield return 0.1f;
         Log($"Both switched off: sound {GameSettings.soundOn}, vibration {GameSettings.vibrationOn}, listener volume {AudioListener.volume:F1}, " +
-            $"labels \"{HudText("Sound Label")}\" and \"{HudText("Vibration Label")}\"");
+            $"switches \"{HudText("Sound State")}\" and \"{HudText("Vibration State")}\"");
+        FindButton("Settings Done Button").onClick.Invoke();
 
         FindButton("Resume Button").onClick.Invoke();
         float resumeStart = Time.time;
@@ -2029,6 +2040,9 @@ public static partial class SimTestDriver
         FindButton("Pause Button").onClick.Invoke();
         yield return 0.2f;
         FindButton("Restart Button Pause").onClick.Invoke();
+        yield return 0.4f;
+        Log($"  asks first: {menu.isAsking}, \"{HudText("Confirm Title")}\", a tap on Yes reaches it {CanTap(FindButton("Confirm Yes Button"))}");
+        FindButton("Confirm Yes Button").onClick.Invoke();
         yield return 0.2f;
         Log($"Restart from the menu (lives were {score.lives}, score {scoreBefore}): {game.state}, score {score.score}, lives {score.lives}, menu shown {menu.isShowing}, " +
             $"pause button shown {FindActive("Pause Button")}, fruit falling {spawner.activeFruit.Count}");
@@ -2217,7 +2231,7 @@ public static partial class SimTestDriver
         }
 
         Log($"Ready: title shown {FindActive("Game Title")}, Start button scale {smallest:F3}-{largest:F3} over 1.4 s");
-        CheckLayout("start screen", safe, "Game Title", "Version Text", "Start Button");
+        CheckLayout("start screen", safe, "Game Title", "Version Text", "Start Button", "How To Button", "Settings Button");
         ScreenCapture.CaptureScreenshot(Path.GetFullPath("Temp/SimTest-screens-1-start.png"));
         yield return 0.3f;
 

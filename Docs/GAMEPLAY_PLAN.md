@@ -6,7 +6,7 @@ This file is the single source of truth for the gameplay phase. Any session that
 
 - **Frozen version:** v0.3.1 on `main` (V0.3 game plus the iOS build settings). Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
 - **Work branch:** `gameplay`.
-- **Next step:** V2.0 step 6.
+- **Next step:** V2.0 step 7.
 - **Goal of the current run** (agreed with the user, 2026-12-03): turn 1.0 from a prototype into a finished Endless game: satisfying pacing and catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only. It ends in the full `v2.0` release and the merge into `main`, as the user chose; the release notes must say it was not tested on a phone.
 - **Not in this run:** levels (the user wants them once the gameplay is satisfying), missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
 - **Released before:** Fruit Drop AR 1.0 (`v1.0`) is on `main`.
@@ -517,7 +517,14 @@ Existing scripted rounds keep their hand-worked totals (205 and 90): the sim dri
   - "Go!" at the start and "New best!" the moment the old best is beaten.
   - Found on the way: text outlines never showed, and would have been left out of a build, because no saved material had them switched on. There is one now (`Fredoka-SemiBold Outlined.mat`).
   - Simulation: `score-round` 205, `best` 10, `hud` 90, `hud-feedback` pop-ups and `power-ups` all as worked by hand; `portrait` and `screens` have every part inside the safe area. Tests: 72 EditMode and 1 PlayMode pass.
-- [ ] 6. **Screens and flow:** home screen with a scanning guide, four-page How to play that can be reopened, Settings with credits, Home and confirmations in the pause menu, animated Game Over with the fruit caught per type, problem screens (camera refused, AR not supported, ARCore missing).
+- [x] 6. **Screens and flow:** home screen with a scanning guide, four-page How to play that can be reopened, Settings with credits, Home and confirmations in the pause menu, animated Game Over with the fruit caught per type, problem screens (camera refused, AR not supported, ARCore missing).
+  - **Home** (`StartScreen`): title with bobbing fruit, best score, Play, How to play, Settings. While scanning, a guide with a sweeping phone, what to do now, and a progress bar stands where Play will be.
+  - **How to play:** four pages (move, catch, hearts, power-ups) with pictures and an animated catch, reopenable from home; the safety note is on the first page, which a first run opens by itself.
+  - **Settings** (`SettingsPanel`): music, sound and vibration switches and the credits, shared by home and pause. The music switch has its effect in step 7.
+  - **Pause:** Resume, Restart, Settings, Home; Restart and Home ask first. **Game Over** was done in step 5; Home works from there too (`GameStateManager.GoHome`).
+  - **Problem screens** (`ProblemScreen`): camera not allowed (opens the phone's settings, and restarts the AR session once it is), Google Play Services for AR missing (installs it), no AR on this phone.
+  - `BackStack`: the back key closes the screen on top, then the pause menu, then goes home from Game Over, and only leaves the app from the home screen.
+  - Simulation: `home-flow` (12 checks), `settings`, `problem-screens`, `onboarding`, `pause-menu`, `states` and `portrait` pass; taps are checked to reach every button. The problem screens are only pretended in simulation; on a phone they are untested.
 - [ ] 7. **Sound:** generated music loop with its own switch; button, countdown, combo, perfect, power-up and Rush sounds.
 - [ ] 8. **Leftovers and full check:** corner inset in `ClampToFloor`; layouts at 1080×2400, 1080×1920 and 1600×2560; full regression and tests.
 - [ ] 9. **Release 2.0:** version 2.0.0 (code 13), APK, Xcode export, notes with a phone checklist, tag `v2.0`, full release, fast-forward `main`.

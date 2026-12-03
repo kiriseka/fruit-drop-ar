@@ -1,13 +1,12 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// The pause button shown during a round, at the right end of the hint band, and the menu it opens:
-/// Resume, Restart, and the sound and vibration switches. The menu also opens when the player leaves the app
-/// or presses the back key, because it follows the game's player pause rather than the button alone.
-/// Built in code and sized with anchors, like the "How to play" panel. Put this on the object that holds the
-/// rest of the HUD.
+/// The pause button of a round, and the menu it opens: carry on, start over, the settings, or go home. Starting over
+/// and going home ask first, because both throw the round away. The menu shows whenever the player has paused, also
+/// after the app was left in the middle of a round. Put this on the object with the safe area; it builds its parts there.
 /// </summary>
 [RequireComponent(typeof(RectTransform))]
 public class PauseMenu : MonoBehaviour
@@ -16,45 +15,51 @@ public class PauseMenu : MonoBehaviour
     [Tooltip("The game flow to pause and resume. Found in the scene when left empty.")]
     GameStateManager m_Game;
 
+    [SerializeField]
+    [Tooltip("Gives the score that would be lost. Found in the scene when left empty.")]
+    ScoreManager m_Score;
+
     GameObject m_PauseButton;
     GameObject m_Panel;
-    TMP_Text m_SoundLabel;
-    TMP_Text m_VibrationLabel;
+    TMP_Text m_ScoreLine;
+    GameObject m_Confirm;
+    TMP_Text m_ConfirmTitle;
+    TMP_Text m_ConfirmText;
+    Action m_OnYes;
 
     /// <summary>
-    /// True while the pause menu is on screen.
+    /// True while the menu is showing.
     /// </summary>
     public bool isShowing => m_Panel != null && m_Panel.activeSelf;
+
+    /// <summary>
+    /// True while the menu asks whether the player is sure.
+    /// </summary>
+    public bool isAsking => m_Confirm != null && m_Confirm.activeSelf;
 
     void Awake()
     {
         if (m_Game == null)
             m_Game = FindAnyObjectByType<GameStateManager>();
 
+        if (m_Score == null)
+            m_Score = FindAnyObjectByType<ScoreManager>();
+
         Build();
     }
 
     void OnEnable()
     {
-        if (m_Game != null)
-        {
-            m_Game.stateChanged += OnStateChanged;
-            m_Game.playerPauseChanged += OnPlayerPauseChanged;
-        }
-
-        GameSettings.changed += RefreshLabels;
+        m_Game.stateChanged += OnStateChanged;
+        m_Game.playerPauseChanged += OnPlayerPauseChanged;
         Refresh();
     }
 
     void OnDisable()
     {
-        if (m_Game != null)
-        {
-            m_Game.stateChanged -= OnStateChanged;
-            m_Game.playerPauseChanged -= OnPlayerPauseChanged;
-        }
-
-        GameSettings.changed -= RefreshLabels;
+        m_Game.stateChanged -= OnStateChanged;
+        m_Game.playerPauseChanged -= OnPlayerPauseChanged;
+        CloseConfirm();
     }
 
     void OnStateChanged(GameStateManager.GameState state)
@@ -69,30 +74,19 @@ public class PauseMenu : MonoBehaviour
 
     void Refresh()
     {
-        if (m_Game == null || m_Panel == null)
-            return;
-
-        var state = m_Game.state;
-        bool inRound = state == GameStateManager.GameState.Countdown || state == GameStateManager.GameState.Playing ||
-            state == GameStateManager.GameState.Paused || state == GameStateManager.GameState.Resuming;
         bool paused = m_Game.isPausedByPlayer;
-        m_PauseButton.SetActive(inRound && !paused);
-        m_Panel.SetActive(paused);
+        m_PauseButton.SetActive(GameStateManager.IsInRound(m_Game.state) && !paused);
 
-        // Drawn last, so it covers the HUD that is built after it.
-        if (paused)
+        // Drawn over the HUD, but only when it opens: the settings may be open over it.
+        if (paused && !m_Panel.activeSelf)
+        {
             m_Panel.transform.SetAsLastSibling();
+            m_ScoreLine.text = $"Score {m_Score.score}";
+        }
 
-        RefreshLabels();
-    }
-
-    void RefreshLabels()
-    {
-        if (m_SoundLabel != null)
-            m_SoundLabel.text = GameSettings.soundOn ? "Sound: On" : "Sound: Off";
-
-        if (m_VibrationLabel != null)
-            m_VibrationLabel.text = GameSettings.vibrationOn ? "Vibration: On" : "Vibration: Off";
+        m_Panel.SetActive(paused);
+        if (!paused)
+            CloseConfirm();
     }
 
     void Build()
@@ -103,20 +97,50 @@ public class PauseMenu : MonoBehaviour
         UiBuilder.NewIconButton("Pause Button", slot.transform, "Pause", UiBuilder.forest.WithAlpha(0.9f), Color.white, () => m_Game.PauseByPlayer());
         m_PauseButton = slot;
 
-        // The menu: a dim layer that takes every tap, and a card with the buttons.
-        m_Panel = UiBuilder.NewImage("Pause Menu", transform, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0.55f), true).gameObject;
-        var card = UiBuilder.NewImage("Pause Card", m_Panel.transform, new Vector2(0.10f, 0.28f), new Vector2(0.90f, 0.74f),
-            new Color(UiBuilder.forest.r, UiBuilder.forest.g, UiBuilder.forest.b, 0.96f), true).transform;
-        UiBuilder.NewText("Pause Title", card, new Vector2(0.06f, 0.81f), new Vector2(0.94f, 0.95f), "Paused", 96f, UiBuilder.lemon, TextAlignmentOptions.Center);
-
-        var light = new Color(1f, 1f, 1f, 0.14f);
-        UiBuilder.NewButton("Resume Button", card, new Vector2(0.15f, 0.60f), new Vector2(0.85f, 0.76f), "Resume", UiBuilder.lemon, UiBuilder.forest, 72f, () => m_Game.ResumeByPlayer());
-        UiBuilder.NewButton("Restart Button Pause", card, new Vector2(0.15f, 0.42f), new Vector2(0.85f, 0.56f), "Restart", light, Color.white, 60f, () => m_Game.RestartFromPause());
-        var sound = UiBuilder.NewButton("Sound Button", card, new Vector2(0.15f, 0.24f), new Vector2(0.85f, 0.37f), "", light, Color.white, 56f, () => GameSettings.soundOn = !GameSettings.soundOn);
-        var vibration = UiBuilder.NewButton("Vibration Button", card, new Vector2(0.15f, 0.06f), new Vector2(0.85f, 0.19f), "", light, Color.white, 56f, () => GameSettings.vibrationOn = !GameSettings.vibrationOn);
-        m_SoundLabel = sound.GetComponentInChildren<TMP_Text>();
-        m_VibrationLabel = vibration.GetComponentInChildren<TMP_Text>();
+        m_Panel = UiBuilder.NewScreen("Pause Menu", transform, new Vector2(0.10f, 0.24f), new Vector2(0.90f, 0.78f), out var card);
+        UiBuilder.NewText("Pause Title", card, new Vector2(0.06f, 0.84f), new Vector2(0.94f, 0.96f), "Paused", 96f, UiBuilder.forest, TextAlignmentOptions.Center);
+        m_ScoreLine = UiBuilder.NewText("Pause Score Text", card, new Vector2(0.06f, 0.765f), new Vector2(0.94f, 0.84f), "", 50f, UiBuilder.forest.WithAlpha(0.75f), TextAlignmentOptions.Center);
+        var settings = FindAnyObjectByType<SettingsPanel>();
+        UiBuilder.NewButton("Resume Button", card, new Vector2(0.10f, 0.57f), new Vector2(0.90f, 0.74f), "Resume", UiBuilder.lemon, UiBuilder.forest, 76f, () => m_Game.ResumeByPlayer(), "Play");
+        UiBuilder.NewButton("Restart Button Pause", card, new Vector2(0.10f, 0.40f), new Vector2(0.90f, 0.535f), "Restart", UiBuilder.sand, UiBuilder.forest, 60f,
+            () => Ask("Start over?", "This round and its score will be lost.", () => m_Game.RestartFromPause()), "Restart");
+        UiBuilder.NewButton("Pause Settings Button", card, new Vector2(0.10f, 0.23f), new Vector2(0.90f, 0.365f), "Settings", UiBuilder.sand, UiBuilder.forest, 60f, () => settings.Open(), "Gear");
+        UiBuilder.NewButton("Home Button Pause", card, new Vector2(0.10f, 0.06f), new Vector2(0.90f, 0.195f), "Home", UiBuilder.sand, UiBuilder.forest, 60f,
+            () => Ask("Leave the round?", "This round and its score will be lost.", () => m_Game.GoHome()), "Home");
         m_Panel.SetActive(false);
         m_PauseButton.SetActive(false);
+
+        m_Confirm = UiBuilder.NewScreen("Confirm", transform, new Vector2(0.10f, 0.36f), new Vector2(0.90f, 0.64f), out var question);
+        m_ConfirmTitle = UiBuilder.NewText("Confirm Title", question, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.93f), "", 76f, UiBuilder.forest, TextAlignmentOptions.Center);
+        m_ConfirmText = UiBuilder.NewText("Confirm Text", question, new Vector2(0.08f, 0.44f), new Vector2(0.92f, 0.71f), "", 46f, UiBuilder.forest, TextAlignmentOptions.Center);
+        UiBuilder.NewButton("Confirm No Button", question, new Vector2(0.07f, 0.11f), new Vector2(0.48f, 0.38f), "No", UiBuilder.sand, UiBuilder.forest, 64f, CloseConfirm);
+        UiBuilder.NewButton("Confirm Yes Button", question, new Vector2(0.52f, 0.11f), new Vector2(0.93f, 0.38f), "Yes", UiBuilder.tomato, Color.white, 64f, OnYes);
+        m_Confirm.SetActive(false);
+    }
+
+    void Ask(string title, string text, Action onYes)
+    {
+        m_ConfirmTitle.text = title;
+        m_ConfirmText.text = text;
+        m_OnYes = onYes;
+        m_Confirm.transform.SetAsLastSibling();
+        m_Confirm.SetActive(true);
+        BackStack.Opened(CloseConfirm);
+    }
+
+    void OnYes()
+    {
+        var onYes = m_OnYes;
+        CloseConfirm();
+        onYes?.Invoke();
+    }
+
+    void CloseConfirm()
+    {
+        m_OnYes = null;
+        if (m_Confirm != null)
+            m_Confirm.SetActive(false);
+
+        BackStack.Closed(CloseConfirm);
     }
 }
