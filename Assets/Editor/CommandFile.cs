@@ -10,8 +10,8 @@ using UnityEngine;
 /// outside Unity can start sim tests, automated tests, generators and builds while the editor is in the background.
 /// Write one command per line to Temp/Command.txt; it is read within half a second and removed. The commands are:
 /// <b>refresh</b> (import and compile what changed), <b>sim a,b,c</b> (sim scenarios), <b>apk path</b> and
-/// <b>xcode path</b> (where the next build goes), <b>stop</b> (leave Play mode), or the name of an item in the
-/// <b>Fruit Drop</b> menu. Only that menu can be reached this way.
+/// <b>xcode path</b> (where the next build goes), <b>version 2.0.0 13</b> (version and build number for both phones),
+/// <b>stop</b> (leave Play mode), or the name of an item in the <b>Fruit Drop</b> menu. Only that menu can be reached this way.
 /// Results go to Temp/Command.log, compile errors to Temp/Compile.log.
 /// </summary>
 [InitializeOnLoad]
@@ -119,6 +119,14 @@ public static class CommandFile
             case "xcode":
                 BuildTools.xcodePath = argument;
                 return "set";
+
+            case "version":
+                string[] parts = argument.Split(' ');
+                PlayerSettings.bundleVersion = parts[0];
+                PlayerSettings.Android.bundleVersionCode = int.Parse(parts[1]);
+                PlayerSettings.iOS.buildNumber = parts[1];
+                AssetDatabase.SaveAssets();
+                return $"{PlayerSettings.bundleVersion} ({PlayerSettings.Android.bundleVersionCode})";
         }
 
         return EditorApplication.ExecuteMenuItem($"Fruit Drop/{command}") ? "done" : "FAIL no such menu item";

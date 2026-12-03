@@ -86,7 +86,7 @@ public class GameOverScreen : MonoBehaviour
     {
         m_Panel = UiBuilder.NewScreen("Game Over Panel", transform, new Vector2(0.06f, 0.13f), new Vector2(0.94f, 0.87f), out var card);
         m_Title = UiBuilder.NewText("Title", card, new Vector2(0.06f, 0.885f), new Vector2(0.94f, 0.965f), "", 88f, UiBuilder.forest, TextAlignmentOptions.Center);
-        m_FinalScore = UiBuilder.NewText("Final Score Text", card, new Vector2(0.16f, 0.735f), new Vector2(0.84f, 0.885f), "", 190f, UiBuilder.forest, TextAlignmentOptions.Center);
+        m_FinalScore = UiBuilder.NewText("Final Score Text", card, new Vector2(0.21f, 0.735f), new Vector2(0.79f, 0.885f), "", 190f, UiBuilder.forest, TextAlignmentOptions.Center);
         m_Stars = UiBuilder.NewRect("Stars", card, new Vector2(0.06f, 0.75f), new Vector2(0.94f, 0.87f));
         UiBuilder.NewIcon("Star Left", m_Stars.transform, Vector2.zero, new Vector2(0.14f, 1f), "Star", UiBuilder.lemon);
         UiBuilder.NewIcon("Star Right", m_Stars.transform, new Vector2(0.86f, 0f), Vector2.one, "Star", UiBuilder.lemon);

@@ -4,15 +4,13 @@ This file is the single source of truth for the gameplay phase. Any session that
 
 ## Status
 
-- **Frozen version:** v0.3.1 on `main` (V0.3 game plus the iOS build settings). Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
+- **Released:** Fruit Drop AR 2.0 (`v2.0`) is on `main`. Tags `v*` are locked on GitHub, so they cannot be moved or deleted.
 - **Work branch:** `gameplay`.
-- **Next step:** V2.0 step 9 (release).
-- **Goal of the current run** (agreed with the user, 2026-12-03): turn 1.0 from a prototype into a finished Endless game: satisfying pacing and catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only. It ends in the full `v2.0` release and the merge into `main`, as the user chose; the release notes must say it was not tested on a phone.
-- **Not in this run:** levels (the user wants them once the gameplay is satisfying), missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
-- **Released before:** Fruit Drop AR 1.0 (`v1.0`) is on `main`.
+- **Next step:** the phone test and playtest of 2.0 (user), then levels, once the user is happy with the gameplay.
+- **Last run** (agreed with the user, 2026-12-03): turned 1.0 from a prototype into a finished Endless game: pacing, catch feel, power-ups, a proper interface with a home screen, and music. Verified in XR Simulation only, as the user chose.
+- **Later, when the user asks:** levels first (the user wants them once the gameplay is satisfying). Also missions and player XP, coins and a basket shop, achievements and a fruit album, the report and deck.
 - **Waiting on user:**
-  - Phone test of release candidate 2 (`Builds/V1.0-rc2.apk`, also on the v1.0-rc2 GitHub pre-release; it replaces rc1) on the Realme 7, with the 11-point checklist in its release notes. It is the "Fruit Drop AR" app (new app ID since V0.8). Nothing since V0.3 has been tested on a phone, so it covers the V0.5 points (Start button, score bar, hearts, countdown, Game Over panel), the V0.6 points (telling the fruits apart, rings, difficulty, doubles), the V0.7 ones, and V0.8's: the resume countdown, any pauses that come by themselves, and a 15-minute session with profiling.
-  - V0.7 points that only a person can judge: how the five sounds sound (also as WAVs in `Assets/Audio/`), whether the 40 ms vibration is felt, whether the sparkles and splash are large enough, and the shadow on a real floor.
+  - Phone test of 2.0 (`Builds/V2.0.apk`, also on the v2.0 GitHub release) on the Realme 7, with the 12-point checklist in its release notes. Nothing since V0.3 has been tested on a phone. A 15-minute session with profiling is also still open.
   - A playtest with 3–5 players.
 - **Sim workflow:** write commands to `Temp/Command.txt`, one per line (`Assets/Editor/CommandFile.cs`); it works while Unity is in the background and does not need Unity MCP.
   - `sim floor-edge,score-round` compiles what changed and runs those scenarios; wait for a line "All done" in `Temp/SimTest.log`. `Sim/All` runs the whole regression.
@@ -540,7 +538,12 @@ Existing scripted rounds keep their hand-worked totals (205 and 90): the sim dri
   - **Layouts:** new scenarios `layout-tall` (1080×2400), `layout-short` (1080×1920) and `layout-tablet` (1600×2560) open every screen and check that texts fit, buttons are on screen, at least 7 mm and not covering each other. All ok, and every capture was looked at.
   - **Power-up chips:** a dark edge around the white timer ring, which could not be seen in front of a white wall.
   - **Full regression:** all 36 scenarios as expected; no errors from the game in the console. `human-round`: 78, 79, 82, 86, 88 s, median **82 s** (target 75–120). EditMode 96 and PlayMode 1 passed.
-- [ ] 9. **Release 2.0:** version 2.0.0 (code 13), APK, Xcode export, notes with a phone checklist, tag `v2.0`, full release, fast-forward `main`.
+- [x] 9. **Release 2.0:** version 2.0.0 (code 13), APK, Xcode export, notes with a phone checklist, tag `v2.0`, full release, fast-forward `main`.
+  - **Version:** 2.0.0, Android version code 13, iOS build number 13, set with the new command `version 2.0.0 13`.
+  - **Last fixes before the build:** the tagline on the home screen stands on a pill (white letters were lost in front of a white wall), and the stars at Game Over no longer touch a six-digit score.
+  - **Android:** `Builds/V2.0.apk`, 36.2 MB, 0 errors. `aapt`: `com.kiriseka.fruitdropar` 2.0.0 (13), "Fruit Drop AR", CAMERA / INTERNET / VIBRATE. Same signing certificate as `V1.0.apk`, so it installs over it.
+  - **iOS:** Xcode project `Builds/iOS-v2.0`, 0 errors, zipped as `Builds/FruitDropAR-iOS-Xcode-v2.0.zip`. Not built or run on a device.
+  - **Release:** tag `v2.0`, full release "Fruit Drop AR 2.0" with a 12-point phone checklist, `main` moved up to it. Tested in XR Simulation only, as the notes say.
 
 ## Resume prompt (for scheduled tasks)
 

@@ -137,7 +137,10 @@ public class StartScreen : MonoBehaviour
         }
 
         UiBuilder.NewText("Title Text", box, new Vector2(0f, 0.31f), new Vector2(1f, 0.68f), "Fruit Drop AR", 136f, UiBuilder.lemon, TextAlignmentOptions.Center).Outlined();
-        UiBuilder.NewText("Tagline Text", box, new Vector2(0f, 0.19f), new Vector2(1f, 0.32f), "Catch the fruit falling onto your floor", 46f, Color.white, TextAlignmentOptions.Center).Outlined();
+
+        // On a pill, because thin white letters are lost in front of a white wall, outlined or not.
+        var tagline = UiBuilder.NewPill("Tagline Pill", box, new Vector2(0.02f, 0.18f), new Vector2(0.98f, 0.305f), UiBuilder.forest.WithAlpha(0.9f));
+        UiBuilder.NewText("Tagline Text", tagline.transform, new Vector2(0.05f, 0.08f), new Vector2(0.95f, 0.92f), "Catch the fruit falling onto your floor", 46f, Color.white, TextAlignmentOptions.Center);
         var best = UiBuilder.NewPill("Best Pill", box, Vector2.zero, Vector2.zero, UiBuilder.forest.WithAlpha(0.9f)).Fix(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(380f, 88f));
         m_Best = best.gameObject;
         UiBuilder.NewIcon("Star", best.transform, new Vector2(0.06f, 0.16f), new Vector2(0.26f, 0.84f), "Star", UiBuilder.lemon);
